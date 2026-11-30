@@ -1,0 +1,57 @@
+# ===== Sistema operativo / editores =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.iml
+
+# ===== Flutter / Dart (app/) =====
+**/.dart_tool/
+**/build/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.pub/
+**/.pub-cache/
+**/pubspec.lock.bak
+**/*.g.dart.bak
+**/android/.gradle/
+**/android/local.properties
+**/android/key.properties
+**/ios/Pods/
+**/web/flutter_service_worker.js.bak
+*.jks
+*.keystore
+
+# ===== Node / Cloud Functions (functions/) =====
+node_modules/
+functions/lib/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+functions/*.log
+.npm/
+
+# ===== Firebase =====
+.firebase/
+firebase-debug.log*
+firebase-debug.*.log*
+firestore-debug.log
+ui-debug.log
+database-debug.log
+pubsub-debug.log
+*-export-*.json
+emulator-data/
+
+# ===== Secretos y credenciales (NUNCA subir) =====
+.env
+.env.*
+!.env.example
+*.pem
+*-adminsdk-*.json
+serviceAccountKey*.json
+google-services.json.bak
+gmail-refresh-token*
+*.secret
