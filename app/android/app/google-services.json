@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "824408323311",
+    "project_id": "finanzas-pareja-d861d",
+    "storage_bucket": "finanzas-pareja-d861d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:824408323311:android:d5ea9149e074c4d552571a",
+        "android_client_info": {
+          "package_name": "com.jeiser.finanzas_pareja"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "824408323311-mfja6et5jvk4jj1lae0keherg42b1vfc.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC5nVgOwAlyLaljDL_bDui8N2i_HMVWOyk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "824408323311-mfja6et5jvk4jj1lae0keherg42b1vfc.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
