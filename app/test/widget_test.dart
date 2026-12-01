@@ -1,30 +1,33 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:finanzas_pareja/ui/login_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:finanzas_pareja/main.dart';
-
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('el login muestra Google y dispara el ingreso', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(onSignIn: () => taps++),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Finanzas Pareja'), findsOneWidget);
+    expect(find.text('Continuar con Google'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.text('Continuar con Google'));
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(taps, 1);
+  });
+
+  testWidgets('el login muestra el error de acceso', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginScreen(onSignIn: () {}, error: 'Sin red'),
+      ),
+    );
+
+    expect(find.text('Sin red'), findsOneWidget);
+    expect(find.text('Continuar con Google'), findsOneWidget);
   });
 }

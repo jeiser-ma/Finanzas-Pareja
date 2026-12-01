@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "824408323311-35560jcbv8d53fkm9b833vqe5d1pmuuh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.jeiser.finanzas_pareja",
+            "certificate_hash": "9f2ead74d4eee35173fe7e7b3e6d6f914292ce78"
+          }
+        },
+        {
           "client_id": "824408323311-mfja6et5jvk4jj1lae0keherg42b1vfc.apps.googleusercontent.com",
           "client_type": 3
         }
