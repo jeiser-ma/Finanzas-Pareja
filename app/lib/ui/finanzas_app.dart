@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../session/session_controller.dart';
 import '../session/session_scope.dart';
+import '../theme/app_theme.dart';
 import 'home_screen.dart';
 import 'household_screen.dart';
 import 'login_screen.dart';
@@ -32,11 +33,9 @@ class _FinanzasAppState extends State<FinanzasApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Finanzas Pareja',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2563EB)),
-        useMaterial3: true,
-      ),
+      title: 'Finanzas personales',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.dark(),
       home: SessionScope(
         controller: _session,
         child: const RootScreen(),

@@ -15,6 +15,13 @@ class MovementRepository {
     return _paths.movements(householdId);
   }
 
+  Stream<List<Movement>> watchAll(String householdId) {
+    return mapSnapshots(
+      _collection(householdId).orderBy('fecha', descending: true),
+      Movement.fromDoc,
+    );
+  }
+
   Stream<List<Movement>> watchRecent(String householdId, {int limit = 100}) {
     return mapSnapshots(
       _collection(householdId).orderBy('fecha', descending: true).limit(limit),

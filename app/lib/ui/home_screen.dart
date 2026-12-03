@@ -1,100 +1,86 @@
 import 'package:flutter/material.dart';
 
-import '../core/colors.dart';
-import '../models/domain_enums.dart';
-import '../models/household.dart';
 import '../session/session_scope.dart';
-import 'status_views.dart';
-
-class HomeScreen extends StatelessWidget {
+import '../widgets/widgets.dart';
+import 'config/config_screen.dart';
+import 'dashboard/dashboard_screen.dart';
+import 'movements/movements_screen.dart';
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  static const _navItems = [
+    AppNavItem(label: 'Dashboard', icon: Icons.dashboard_rounded),
+    AppNavItem(label: 'Movimientos', icon: Icons.receipt_long_rounded),
+    AppNavItem(label: 'Configuración', icon: Icons.settings_rounded),
+  ];
+
+  static const _titles = ['Dashboard', 'Movimientos', 'Configuración'];
+
+  final _movementsKey = GlobalKey<MovementsScreenState>();
+  final _configKey = GlobalKey<ConfigScreenState>();
+  int _tabIndex = 0;
 
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     final household = session.selected!;
-    final theme = Theme.of(context);
-    final members = _membersOf(household);
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Finanzas Pareja'),
-        actions: [
-          if (session.households.length > 1)
-            IconButton(
-              tooltip: 'Cambiar de espacio',
-              onPressed: session.busy ? null : session.openHouseholdPicker,
-              icon: const Icon(Icons.swap_horiz),
+      body: Column(
+        children: [
+          AppHeader(
+            title: _titles[_tabIndex],
+            actions: [
+              if (session.households.length > 1)
+                AppIconButton(
+                  icon: Icons.swap_horiz_rounded,
+                  tooltip: 'Cambiar de espacio',
+                  onPressed: session.busy ? null : session.openHouseholdPicker,
+                ),
+              AppIconButton(
+                icon: Icons.logout_rounded,
+                tooltip: 'Cerrar sesión',
+                onPressed: session.busy
+                    ? null
+                    : () {
+                        session.signOut();
+                      },
+              ),
+            ],
+          ),
+          Expanded(
+            child: IndexedStack(
+              index: _tabIndex,
+              children: [
+                DashboardScreen(household: household),
+                MovementsScreen(key: _movementsKey),
+                ConfigScreen(key: _configKey),
+              ],
             ),
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            onPressed: session.busy
-                ? null
-                : () {
-                    session.signOut();
-                  },
-            icon: const Icon(Icons.logout),
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          if (session.error != null) ...[
-            ErrorBanner(message: session.error!, onDismiss: session.clearError),
-            const SizedBox(height: 16),
-          ],
-          Text('Hola, ${session.profile?.nombre ?? ''}', style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Text(
-            'Moneda: ${household.monedaDefault}',
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 24),
-          Text('Personas del hogar', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final member in members)
-                Chip(
-                  avatar: CircleAvatar(
-                    backgroundColor: colorFromHex(member.color),
-                    child: Text(
-                      _initial(member.nombre, member.email),
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                  ),
-                  label: Text(member.nombre),
-                ),
-            ],
-          ),
-        ],
+      floatingActionButton: AppFab(
+        tooltip: _tabIndex == 2 ? 'Nuevo elemento' : 'Cargar movimiento',
+        onPressed: () {
+          if (_tabIndex == 2) {
+            _configKey.currentState?.triggerAdd();
+            return;
+          }
+          _movementsKey.currentState?.openForm();
+        },
+      ),
+      bottomNavigationBar: AppBottomNav(
+        items: _navItems,
+        currentIndex: _tabIndex,
+        onSelect: (index) => setState(() => _tabIndex = index),
       ),
     );
   }
-
-  List<HouseholdMember> _membersOf(Household household) {
-    if (household.members.isNotEmpty) {
-      final members = household.members.values.toList();
-      members.sort((a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()));
-      return members;
-    }
-    return [
-      for (final uid in household.memberUids)
-        HouseholdMember(
-          uid: uid,
-          nombre: uid,
-          email: '',
-          color: '#2563EB',
-          role: household.isOwner(uid) ? HouseholdRole.owner : HouseholdRole.member,
-        ),
-    ];
-  }
 }
 
-String _initial(String nombre, String email) {
-  final source = nombre.trim().isNotEmpty ? nombre.trim() : email.trim();
-  if (source.isEmpty) return '?';
-  return source[0].toUpperCase();
-}

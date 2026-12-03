@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:finanzas_pareja/core/colors.dart';
 import 'package:finanzas_pareja/core/domain_exception.dart';
 import 'package:finanzas_pareja/core/ids.dart';
+import 'package:finanzas_pareja/core/money.dart';
 import 'package:finanzas_pareja/models/account.dart';
 import 'package:finanzas_pareja/models/app_user.dart';
 import 'package:finanzas_pareja/models/budget.dart';
@@ -226,5 +227,16 @@ void main() {
       'Transferencia',
       'Pago Tarjeta',
     ]);
+  });
+
+  test('formatMoney y parseMoneyInput manejan miles y decimales', () {
+    expect(formatMoney(0), '\$ 0');
+    expect(formatMoney(60000), '\$ 60.000');
+    expect(formatMoney(2450.5), '\$ 2.450,50');
+    expect(formatMoney(-1200), '-\$ 1.200');
+    expect(parseMoneyInput('25000'), 25000);
+    expect(parseMoneyInput('25.000,50'), 25000.5);
+    expect(parseMoneyInput('2450.5'), 2450.5);
+    expect(parseMoneyInput('abc'), isNull);
   });
 }
