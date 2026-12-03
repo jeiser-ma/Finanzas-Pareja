@@ -1,0 +1,443 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../core/dates.dart';
+import '../core/ids.dart';
+import '../models/domain_enums.dart';
+import '../models/movement.dart';
+import '../repositories/account_repository.dart';
+import '../repositories/movement_repository.dart';
+
+class CyclePreview {
+  const CyclePreview({
+    required this.fechaCierre,
+    required this.cierreAnterior,
+    required this.cicloInicio,
+    required this.consumosCiclo,
+    required this.impuestoEstimado,
+    required this.fuenteCierreAnterior,
+  });
+
+  final String fechaCierre;
+  final String? cierreAnterior;
+  final String? cicloInicio;
+  final double consumosCiclo;
+  final double impuestoEstimado;
+  final String fuenteCierreAnterior; // 'pago' | 'sugerido' | ''
+}
+
+class CardPaymentService {
+  CardPaymentService({FirebaseFirestore? firestore})
+      : _firestore = firestore ?? FirebaseFirestore.instance,
+        _movementRepo = MovementRepository(firestore: firestore),
+        _accountRepo = AccountRepository(firestore: firestore);
+
+  final FirebaseFirestore _firestore;
+  final MovementRepository _movementRepo;
+  final AccountRepository _accountRepo;
+
+  /// Sugiere fecha de cierre según el día de cierre de la tarjeta y la fecha de pago.
+  /// Desplaza fin de semana al lunes siguiente.
+  String suggestFechaCierre(String paymentDateIso, int? diaCierre) {
+    if (diaCierre == null || diaCierre <= 0) return paymentDateIso;
+    final payDate = parseIsoDate(paymentDateIso) ?? DateTime.now();
+    int year = payDate.year;
+    int month = payDate.month;
+    int day = diaCierre;
+
+    int lastDay = DateTime(year, month + 1, 0).day;
+    if (day > lastDay) day = lastDay;
+
+    DateTime candidate = DateTime(year, month, day);
+    if (candidate.isAfter(payDate)) {
+      if (month == 1) {
+        year--;
+        month = 12;
+      } else {
+        month--;
+      }
+      lastDay = DateTime(year, month + 1, 0).day;
+      if (day > lastDay) day = lastDay;
+      candidate = DateTime(year, month, day);
+    }
+
+    if (candidate.weekday == DateTime.saturday) {
+      candidate = candidate.add(const Duration(days: 2));
+    } else if (candidate.weekday == DateTime.sunday) {
+      candidate = candidate.add(const Duration(days: 1));
+    }
+
+    return toIsoDate(candidate);
+  }
+
+  /// Encuentra el cierre anterior para esta tarjeta (pago anterior con fechaCierre < currentCloseKey).
+  Future<String?> findPreviousClose(
+    String householdId,
+    String cardAccountId,
+    String currentCloseKey, {
+    String? excludeId,
+  }) async {
+    final snapshot = await _firestore
+        .collection('households')
+        .doc(householdId)
+        .collection('movements')
+        .where('cuentaDestinoId', isEqualTo: cardAccountId)
+        .where('tipo', isEqualTo: MovementType.pagoTarjeta.firestoreValue)
+        .where('fechaCierre', isLessThan: currentCloseKey)
+        .orderBy('fechaCierre', descending: true)
+        .limit(10)
+        .get();
+
+    for (final doc in snapshot.docs) {
+      if (excludeId != null && doc.id == excludeId) continue;
+      final data = doc.data();
+      final fc = data['fechaCierre'] as String?;
+      if (fc != null && fc.isNotEmpty) {
+        return fc;
+      }
+    }
+    return null;
+  }
+
+  /// Suma consumos (Gastos) en la cuenta Pasivo entre prevClose (exclusivo) y closeKey (inclusivo).
+  Future<double> sumCycleConsumptions(
+    String householdId,
+    String cardAccountId,
+    String? prevCloseKey,
+    String closeKey, {
+    String? excludeMovementId,
+  }) async {
+    Query<Map<String, dynamic>> query = _firestore
+        .collection('households')
+        .doc(householdId)
+        .collection('movements')
+        .where('cuentaId', isEqualTo: cardAccountId)
+        .where('tipo', isEqualTo: MovementType.gasto.firestoreValue);
+
+    if (prevCloseKey != null && prevCloseKey.isNotEmpty) {
+      query = query.where('fecha', isGreaterThan: prevCloseKey);
+    }
+    query = query.where('fecha', isLessThanOrEqualTo: closeKey);
+
+    final snapshot = await query.get();
+    double total = 0;
+    for (final doc in snapshot.docs) {
+      if (excludeMovementId != null && doc.id == excludeMovementId) continue;
+      final data = doc.data();
+      if (data['esImpuestoTarjeta'] == true) continue;
+      final monto = (data['monto'] as num?)?.toDouble() ?? 0.0;
+      total += monto;
+    }
+    return total;
+  }
+
+  /// Preview del ciclo en tiempo real (sin guardar).
+  Future<CyclePreview> previewCycle(
+    String householdId, {
+    required String? cardAccountId,
+    required String paymentDateIso,
+    required String? closeDateIso,
+    required double monto,
+    String? excludeId,
+  }) async {
+    if (cardAccountId == null || cardAccountId.isEmpty) {
+      return CyclePreview(
+        fechaCierre: closeDateIso ?? paymentDateIso,
+        cierreAnterior: null,
+        cicloInicio: null,
+        consumosCiclo: 0,
+        impuestoEstimado: 0,
+        fuenteCierreAnterior: '',
+      );
+    }
+
+    final account = await _accountRepo.getById(householdId, cardAccountId);
+    final diaCierre = account?.diaCierre;
+
+    final effectiveClose = (closeDateIso != null && closeDateIso.isNotEmpty)
+        ? closeDateIso
+        : suggestFechaCierre(paymentDateIso, diaCierre);
+
+    final prevClose = await findPreviousClose(
+      householdId,
+      cardAccountId,
+      effectiveClose,
+      excludeId: excludeId,
+    );
+
+    String? cicloInicio;
+    String fuenteCierreAnterior = '';
+    if (prevClose != null) {
+      final dt = parseIsoDate(prevClose);
+      if (dt != null) {
+        cicloInicio = toIsoDate(dt.add(const Duration(days: 1)));
+      } else {
+        cicloInicio = prevClose;
+      }
+      fuenteCierreAnterior = 'pago';
+    } else if (diaCierre != null) {
+      final dtClose = parseIsoDate(effectiveClose) ?? DateTime.now();
+      int y = dtClose.year;
+      int m = dtClose.month - 1;
+      if (m == 0) {
+        m = 12;
+        y--;
+      }
+      int lastDay = DateTime(y, m + 1, 0).day;
+      int d = diaCierre > lastDay ? lastDay : diaCierre;
+      cicloInicio = toIsoDate(DateTime(y, m, d));
+      fuenteCierreAnterior = 'sugerido';
+    }
+
+    final consumos = await sumCycleConsumptions(
+      householdId,
+      cardAccountId,
+      prevClose,
+      effectiveClose,
+      excludeMovementId: excludeId,
+    );
+
+    final tax = monto > consumos ? monto - consumos : 0.0;
+
+    return CyclePreview(
+      fechaCierre: effectiveClose,
+      cierreAnterior: prevClose,
+      cicloInicio: cicloInicio,
+      consumosCiclo: consumos,
+      impuestoEstimado: tax,
+      fuenteCierreAnterior: fuenteCierreAnterior,
+    );
+  }
+
+  /// Sincroniza el gasto hijo `esImpuestoTarjeta: true` para un pago de tarjeta dado.
+  Future<void> syncTaxChild(
+    String householdId,
+    String pagoTarjetaId, {
+    required String cardAccountId,
+    required String closeKey,
+    required double pagoMonto,
+    required String pagoFecha,
+    required String pagoUsuarioUid,
+    String? prevCloseKey,
+  }) async {
+    final prev = prevCloseKey ?? await findPreviousClose(
+      householdId,
+      cardAccountId,
+      closeKey,
+      excludeId: pagoTarjetaId,
+    );
+
+    final consumos = await sumCycleConsumptions(
+      householdId,
+      cardAccountId,
+      prev,
+      closeKey,
+      excludeMovementId: pagoTarjetaId,
+    );
+
+    final tax = pagoMonto > consumos ? pagoMonto - consumos : 0.0;
+
+    final pagoMov = await _movementRepo.getById(householdId, pagoTarjetaId);
+    if (pagoMov == null) return;
+
+    final existingHijoId = pagoMov.impuestoHijoId;
+
+    if (tax > 0) {
+      if (existingHijoId != null && existingHijoId.isNotEmpty) {
+        final hijo = await _movementRepo.getById(householdId, existingHijoId);
+        if (hijo != null) {
+          final updatedHijo = Movement(
+            id: hijo.id,
+            fecha: pagoFecha,
+            tipo: MovementType.gasto,
+            cuentaId: cardAccountId,
+            concepto: 'Cargos bancarios',
+            detalles: 'Impuesto automático pago tarjeta',
+            monto: tax,
+            categoria: 'Impuestos',
+            subcategoria: 'Bancarios',
+            usuarioUids: [pagoUsuarioUid],
+            esImpuestoTarjeta: true,
+            pagoTarjetaPadreId: pagoTarjetaId,
+            createdByUid: pagoUsuarioUid,
+          );
+          await _movementRepo.update(householdId, updatedHijo);
+        } else {
+          await _createTaxChild(
+            householdId,
+            pagoTarjetaId,
+            cardAccountId,
+            tax,
+            pagoFecha,
+            pagoUsuarioUid,
+          );
+        }
+      } else {
+        await _createTaxChild(
+          householdId,
+          pagoTarjetaId,
+          cardAccountId,
+          tax,
+          pagoFecha,
+          pagoUsuarioUid,
+        );
+      }
+    } else {
+      if (existingHijoId != null && existingHijoId.isNotEmpty) {
+        await _movementRepo.delete(householdId, existingHijoId);
+        final updatedParent = Movement(
+          id: pagoMov.id,
+          fecha: pagoMov.fecha,
+          tipo: pagoMov.tipo,
+          cuentaId: pagoMov.cuentaId,
+          cuentaDestinoId: pagoMov.cuentaDestinoId,
+          presupuestoId: pagoMov.presupuestoId,
+          concepto: pagoMov.concepto,
+          detalles: pagoMov.detalles,
+          monto: pagoMov.monto,
+          categoria: pagoMov.categoria,
+          subcategoria: pagoMov.subcategoria,
+          usuarioUids: pagoMov.usuarioUids,
+          cuota: pagoMov.cuota,
+          cuotaActual: pagoMov.cuotaActual,
+          cuotaTotal: pagoMov.cuotaTotal,
+          grupoCuotasId: pagoMov.grupoCuotasId,
+          fechaCierre: pagoMov.fechaCierre,
+          pagoTarjetaPadreId: pagoMov.pagoTarjetaPadreId,
+          impuestoHijoId: null,
+          esImpuestoTarjeta: pagoMov.esImpuestoTarjeta,
+          source: pagoMov.source,
+          createdByUid: pagoMov.createdByUid,
+        );
+        await _movementRepo.update(householdId, updatedParent);
+      }
+    }
+
+    await _recalculateNextCardPaymentCascading(householdId, cardAccountId, closeKey);
+  }
+
+  Future<void> _createTaxChild(
+    String householdId,
+    String pagoTarjetaId,
+    String cardAccountId,
+    double tax,
+    String pagoFecha,
+    String pagoUsuarioUid,
+  ) async {
+    final hijoId = newUuidV4();
+    final hijo = Movement(
+      id: hijoId,
+      fecha: pagoFecha,
+      tipo: MovementType.gasto,
+      cuentaId: cardAccountId,
+      concepto: 'Cargos bancarios',
+      detalles: 'Impuesto automático pago tarjeta',
+      monto: tax,
+      categoria: 'Impuestos',
+      subcategoria: 'Bancarios',
+      usuarioUids: [pagoUsuarioUid],
+      esImpuestoTarjeta: true,
+      pagoTarjetaPadreId: pagoTarjetaId,
+      createdByUid: pagoUsuarioUid,
+    );
+    await _movementRepo.create(householdId, hijo);
+
+    final parent = await _movementRepo.getById(householdId, pagoTarjetaId);
+    if (parent != null) {
+      final updatedParent = Movement(
+        id: parent.id,
+        fecha: parent.fecha,
+        tipo: parent.tipo,
+        cuentaId: parent.cuentaId,
+        cuentaDestinoId: parent.cuentaDestinoId,
+        presupuestoId: parent.presupuestoId,
+        concepto: parent.concepto,
+        detalles: parent.detalles,
+        monto: parent.monto,
+        categoria: parent.categoria,
+        subcategoria: parent.subcategoria,
+        usuarioUids: parent.usuarioUids,
+        cuota: parent.cuota,
+        cuotaActual: parent.cuotaActual,
+        cuotaTotal: parent.cuotaTotal,
+        grupoCuotasId: parent.grupoCuotasId,
+        fechaCierre: parent.fechaCierre,
+        pagoTarjetaPadreId: parent.pagoTarjetaPadreId,
+        impuestoHijoId: hijoId,
+        esImpuestoTarjeta: parent.esImpuestoTarjeta,
+        source: parent.source,
+        createdByUid: parent.createdByUid,
+      );
+      await _movementRepo.update(householdId, updatedParent);
+    }
+  }
+
+  Future<void> _recalculateNextCardPaymentCascading(
+    String householdId,
+    String cardAccountId,
+    String currentCloseKey,
+  ) async {
+    final snapshot = await _firestore
+        .collection('households')
+        .doc(householdId)
+        .collection('movements')
+        .where('cuentaDestinoId', isEqualTo: cardAccountId)
+        .where('tipo', isEqualTo: MovementType.pagoTarjeta.firestoreValue)
+        .where('fechaCierre', isGreaterThan: currentCloseKey)
+        .orderBy('fechaCierre')
+        .limit(1)
+        .get();
+
+    if (snapshot.docs.isEmpty) return;
+    final nextDoc = snapshot.docs.first;
+    final nextMovement = Movement.fromDoc(nextDoc);
+    if (nextMovement.fechaCierre != null && nextMovement.cuentaDestinoId != null) {
+      await syncTaxChild(
+        householdId,
+        nextMovement.id,
+        cardAccountId: nextMovement.cuentaDestinoId!,
+        closeKey: nextMovement.fechaCierre!,
+        pagoMonto: nextMovement.monto,
+        pagoFecha: nextMovement.fecha,
+        pagoUsuarioUid: nextMovement.usuarioUids.isNotEmpty
+            ? nextMovement.usuarioUids.first
+            : '',
+      );
+    }
+  }
+
+  /// Recalcula el pago de tarjeta cuyo ciclo cubre la fecha de un gasto/movimiento.
+  Future<void> syncCardPaymentForExpense(
+    String householdId,
+    String cardAccountId,
+    String expenseDateIso,
+  ) async {
+    final snapshot = await _firestore
+        .collection('households')
+        .doc(householdId)
+        .collection('movements')
+        .where('cuentaDestinoId', isEqualTo: cardAccountId)
+        .where('tipo', isEqualTo: MovementType.pagoTarjeta.firestoreValue)
+        .where('fechaCierre', isGreaterThanOrEqualTo: expenseDateIso)
+        .orderBy('fechaCierre')
+        .limit(1)
+        .get();
+
+    if (snapshot.docs.isNotEmpty) {
+      final doc = snapshot.docs.first;
+      final pago = Movement.fromDoc(doc);
+      if (pago.fechaCierre != null && pago.cuentaDestinoId != null) {
+        await syncTaxChild(
+          householdId,
+          pago.id,
+          cardAccountId: pago.cuentaDestinoId!,
+          closeKey: pago.fechaCierre!,
+          pagoMonto: pago.monto,
+          pagoFecha: pago.fecha,
+          pagoUsuarioUid: pago.usuarioUids.isNotEmpty
+              ? pago.usuarioUids.first
+              : '',
+        );
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/dates.dart';
@@ -9,6 +10,7 @@ import '../../models/household.dart';
 import '../../models/household_config.dart';
 import '../../models/movement.dart';
 import '../../repositories/movement_repository.dart';
+import '../../services/card_payment_service.dart';
 import '../../services/error_message.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
@@ -43,6 +45,7 @@ class MovementFormScreen extends StatefulWidget {
 
 class _MovementFormScreenState extends State<MovementFormScreen> {
   final _repo = MovementRepository();
+  final _cardPaymentService = CardPaymentService();
   late final TextEditingController _amountCtrl;
   late final TextEditingController _conceptoCtrl;
   late final TextEditingController _detallesCtrl;
@@ -57,6 +60,10 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
   late String _fecha;
   String? _fechaCierre;
   bool _saving = false;
+
+  CyclePreview? _cyclePreview;
+  bool _loadingCyclePreview = false;
+  Timer? _debounceTimer;
 
   bool get _isEdit => widget.existing != null && !widget.isClone;
 
@@ -98,6 +105,7 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
     _amountCtrl = TextEditingController(
       text: src != null ? formatEditableAmount(src.monto) : '',
     );
+    _amountCtrl.addListener(_onCardPaymentParamChanged);
     _conceptoCtrl = TextEditingController(text: src?.concepto ?? '');
     _detallesCtrl = TextEditingController(text: src?.detalles ?? '');
 
@@ -125,6 +133,45 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
     return null;
   }
 
+  void _onCardPaymentParamChanged() {
+    if (_tipo != MovementType.pagoTarjeta || _cuentaDestinoId == null) {
+      if (_cyclePreview != null) setState(() => _cyclePreview = null);
+      return;
+    }
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 400), () {
+      _fetchCyclePreview();
+    });
+  }
+
+  Future<void> _fetchCyclePreview() async {
+    if (_tipo != MovementType.pagoTarjeta || _cuentaDestinoId == null) return;
+    final monto = parseMoneyInput(_amountCtrl.text) ?? 0.0;
+    if (!mounted) return;
+    setState(() => _loadingCyclePreview = true);
+    try {
+      final preview = await _cardPaymentService.previewCycle(
+        widget.householdId,
+        cardAccountId: _cuentaDestinoId,
+        paymentDateIso: _fecha,
+        closeDateIso: _fechaCierre,
+        monto: monto,
+        excludeId: _isEdit ? widget.existing?.id : null,
+      );
+      if (mounted) {
+        setState(() {
+          _cyclePreview = preview;
+          if (_fechaCierre == null || _fechaCierre!.isEmpty) {
+            _fechaCierre = preview.fechaCierre;
+          }
+        });
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingCyclePreview = false);
+    }
+  }
+
   void _syncAccountsForType() {
     final origins = _originAccounts;
     if (_cuentaId == null || !origins.any((a) => a.id == _cuentaId)) {
@@ -139,12 +186,22 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
       _categoria = null;
       _subcategoria = null;
       _presupuestoId = null;
-      if (_tipo == MovementType.pagoTarjeta && _fechaCierre == null) {
-        _fechaCierre = _fecha;
+      if (_tipo == MovementType.pagoTarjeta) {
+        if (_fechaCierre == null) {
+          final destAcc = widget.accounts
+              .where((a) => a.id == _cuentaDestinoId)
+              .firstOrNull;
+          _fechaCierre = _cardPaymentService.suggestFechaCierre(
+            _fecha,
+            destAcc?.diaCierre,
+          );
+        }
+        _fetchCyclePreview();
       }
     } else {
       _cuentaDestinoId = null;
       _fechaCierre = null;
+      _cyclePreview = null;
       if (_tipo == MovementType.gasto && _presupuestoId == null && !_isEdit) {
         _presupuestoId = _defaultActiveBudgetId();
       }
@@ -153,6 +210,8 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
+    _amountCtrl.removeListener(_onCardPaymentParamChanged);
     _amountCtrl.dispose();
     _conceptoCtrl.dispose();
     _detallesCtrl.dispose();
@@ -581,7 +640,12 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                       horizontal: 14,
                       vertical: 12,
                     ),
-                    onTap: _saving ? null : () => _pickDate(isCloseDate: true),
+                    onTap: _saving
+                        ? null
+                        : () async {
+                            await _pickDate(isCloseDate: true);
+                            _fetchCyclePreview();
+                          },
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -599,6 +663,61 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 14),
+                  if (_loadingCyclePreview)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(8.0),
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  else if (_cyclePreview != null)
+                    AppPanel(
+                      padding: const EdgeInsets.all(14),
+                      backgroundColor: AppColors.bgTranslucent,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Ciclo de tarjeta',
+                                style: AppTextStyles.muted,
+                              ),
+                              if (_cyclePreview!.fuenteCierreAnterior.isNotEmpty)
+                                StatusPill(
+                                  label:
+                                      _cyclePreview!.fuenteCierreAnterior ==
+                                          'pago'
+                                          ? 'Pago anterior'
+                                          : 'Día cierre',
+                                  tone: StatusPillTone.blue,
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Desde: ${_cyclePreview!.cicloInicio != null ? formatDisplayDate(_cyclePreview!.cicloInicio!) : '—'} al ${formatDisplayDate(_cyclePreview!.fechaCierre)}',
+                            style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Consumos: ${formatMoney(_cyclePreview!.consumosCiclo)}',
+                                style: AppTextStyles.caption,
+                              ),
+                              Text(
+                                'Impuesto est.: ${formatMoney(_cyclePreview!.impuestoEstimado)}',
+                                style: AppTextStyles.caption.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
                 const SizedBox(height: 16),
                 const Text('Concepto / Comercio', style: AppTextStyles.muted),

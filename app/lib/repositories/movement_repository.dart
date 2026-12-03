@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../core/ids.dart';
 import '../models/domain_enums.dart';
 import '../models/movement.dart';
+import '../services/card_payment_service.dart';
 import 'firestore_paths.dart';
 
 class MovementRepository {
@@ -152,16 +153,104 @@ class MovementRepository {
     await _collection(householdId)
         .doc(id)
         .set(movement.toFirestore(isCreate: true));
+
+    if (movement.tipo == MovementType.pagoTarjeta &&
+        movement.cuentaDestinoId != null &&
+        movement.fechaCierre != null) {
+      try {
+        await CardPaymentService(firestore: _paths.firestore).syncTaxChild(
+          householdId,
+          movement.id,
+          cardAccountId: movement.cuentaDestinoId!,
+          closeKey: movement.fechaCierre!,
+          pagoMonto: movement.monto,
+          pagoFecha: movement.fecha,
+          pagoUsuarioUid: movement.usuarioUids.isNotEmpty
+              ? movement.usuarioUids.first
+              : '',
+        );
+      } catch (_) {}
+    } else if (movement.tipo == MovementType.gasto && !movement.esImpuestoTarjeta) {
+      try {
+        await CardPaymentService(firestore: _paths.firestore)
+            .syncCardPaymentForExpense(
+              householdId,
+              movement.cuentaId,
+              movement.fecha,
+            );
+      } catch (_) {}
+    }
+
     return movement;
   }
 
-  Future<void> update(String householdId, Movement movement) {
-    return _collection(householdId)
+  Future<void> update(String householdId, Movement movement) async {
+    await _collection(householdId)
         .doc(movement.id)
         .update(movement.toFirestore(isCreate: false));
+
+    if (movement.tipo == MovementType.pagoTarjeta &&
+        movement.cuentaDestinoId != null &&
+        movement.fechaCierre != null) {
+      try {
+        await CardPaymentService(firestore: _paths.firestore).syncTaxChild(
+          householdId,
+          movement.id,
+          cardAccountId: movement.cuentaDestinoId!,
+          closeKey: movement.fechaCierre!,
+          pagoMonto: movement.monto,
+          pagoFecha: movement.fecha,
+          pagoUsuarioUid: movement.usuarioUids.isNotEmpty
+              ? movement.usuarioUids.first
+              : '',
+        );
+      } catch (_) {}
+    } else if (movement.tipo == MovementType.gasto && !movement.esImpuestoTarjeta) {
+      try {
+        await CardPaymentService(firestore: _paths.firestore)
+            .syncCardPaymentForExpense(
+              householdId,
+              movement.cuentaId,
+              movement.fecha,
+            );
+      } catch (_) {}
+    }
   }
 
-  Future<void> delete(String householdId, String movementId) {
-    return _collection(householdId).doc(movementId).delete();
+  Future<void> delete(String householdId, String movementId) async {
+    final mov = await getById(householdId, movementId);
+    if (mov != null) {
+      if (mov.impuestoHijoId != null && mov.impuestoHijoId!.isNotEmpty) {
+        try {
+          await _collection(householdId).doc(mov.impuestoHijoId).delete();
+        } catch (_) {}
+      }
+    }
+
+    await _collection(householdId).doc(movementId).delete();
+
+    if (mov != null) {
+      if (mov.tipo == MovementType.pagoTarjeta &&
+          mov.cuentaDestinoId != null &&
+          mov.fechaCierre != null) {
+        try {
+          await CardPaymentService(firestore: _paths.firestore)
+              .syncCardPaymentForExpense(
+                householdId,
+                mov.cuentaDestinoId!,
+                mov.fechaCierre!,
+              );
+        } catch (_) {}
+      } else if (mov.tipo == MovementType.gasto && !mov.esImpuestoTarjeta) {
+        try {
+          await CardPaymentService(firestore: _paths.firestore)
+              .syncCardPaymentForExpense(
+                householdId,
+                mov.cuentaId,
+                mov.fecha,
+              );
+        } catch (_) {}
+      }
+    }
   }
 }
