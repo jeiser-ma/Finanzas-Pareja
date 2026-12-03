@@ -12,6 +12,7 @@ import 'package:finanzas_pareja/models/household.dart';
 import 'package:finanzas_pareja/models/household_config.dart';
 import 'package:finanzas_pareja/models/mail_rule.dart';
 import 'package:finanzas_pareja/models/movement.dart';
+import 'package:finanzas_pareja/ui/movements/movement_filters.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -238,5 +239,81 @@ void main() {
     expect(parseMoneyInput('25.000,50'), 25000.5);
     expect(parseMoneyInput('2450.5'), 2450.5);
     expect(parseMoneyInput('abc'), isNull);
+  });
+
+  test('MovementFilterState filtra correctamente por todos los criterios', () {
+    final mov1 = Movement.fromMap('m1', {
+      'fecha': '2026-11-15',
+      'tipo': 'Gasto',
+      'cuentaId': 'acc_1',
+      'concepto': 'Supermercado Tienda',
+      'detalles': 'Compra mensual',
+      'monto': 1500,
+      'usuarioUids': ['uid_1'],
+      'categoria': 'Alimentación',
+      'subcategoria': 'Supermercado',
+      'presupuestoId': 'b_1',
+      'cuota': '1/1',
+      'cuotaActual': 1,
+      'cuotaTotal': 1,
+      'esImpuestoTarjeta': false,
+      'source': 'manual',
+      'createdByUid': 'uid_1',
+    });
+
+    final mov2 = Movement.fromMap('m2', {
+      'fecha': '2026-11-20',
+      'tipo': 'Ingreso',
+      'cuentaId': 'acc_2',
+      'concepto': 'Salario',
+      'detalles': 'Sueldo',
+      'monto': 50000,
+      'usuarioUids': ['uid_2'],
+      'categoria': 'Otros',
+      'subcategoria': 'Sueldo',
+      'cuota': '1/1',
+      'cuotaActual': 1,
+      'cuotaTotal': 1,
+      'esImpuestoTarjeta': false,
+      'source': 'manual',
+      'createdByUid': 'uid_2',
+    });
+
+    const filterEmpty = MovementFilterState();
+    expect(filterEmpty.hasActiveFilters, isFalse);
+    expect(filterEmpty.matches(mov1), isTrue);
+    expect(filterEmpty.matches(mov2), isTrue);
+
+    const filterSearch = MovementFilterState(search: 'super');
+    expect(filterSearch.hasActiveFilters, isTrue);
+    expect(filterSearch.matches(mov1), isTrue);
+    expect(filterSearch.matches(mov2), isFalse);
+
+    const filterTypes = MovementFilterState(tipos: {MovementType.ingreso});
+    expect(filterTypes.matches(mov1), isFalse);
+    expect(filterTypes.matches(mov2), isTrue);
+
+    const filterUser = MovementFilterState(usuarioUids: {'uid_1'});
+    expect(filterUser.matches(mov1), isTrue);
+    expect(filterUser.matches(mov2), isFalse);
+
+    const filterDates = MovementFilterState(
+      fromDate: '2026-11-16',
+      toDate: '2026-11-25',
+    );
+    expect(filterDates.matches(mov1), isFalse);
+    expect(filterDates.matches(mov2), isTrue);
+
+    const filterCategory = MovementFilterState(categoria: 'Alimentación');
+    expect(filterCategory.matches(mov1), isTrue);
+    expect(filterCategory.matches(mov2), isFalse);
+
+    const filterAccount = MovementFilterState(cuentaId: 'acc_1');
+    expect(filterAccount.matches(mov1), isTrue);
+    expect(filterAccount.matches(mov2), isFalse);
+
+    const filterBudget = MovementFilterState(presupuestoId: 'b_1');
+    expect(filterBudget.matches(mov1), isTrue);
+    expect(filterBudget.matches(mov2), isFalse);
   });
 }
