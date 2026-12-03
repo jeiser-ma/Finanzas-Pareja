@@ -51,10 +51,8 @@ class MovementCard extends StatelessWidget {
     final (amountColor, amountPrefix) = switch (movement.tipo) {
       MovementType.ingreso => (AppColors.income, '+'),
       MovementType.gasto => (AppColors.expense, '-'),
-      MovementType.transferencia || MovementType.pagoTarjeta => (
-        AppColors.accentBlueSoft,
-        '',
-      ),
+      MovementType.transferencia ||
+      MovementType.pagoTarjeta => (AppColors.accentBlueSoft, ''),
     };
 
     final typeTone = switch (movement.tipo) {
@@ -104,24 +102,19 @@ class MovementCard extends StatelessWidget {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              StatusPill(
-                label: movement.tipo.firestoreValue,
-                tone: typeTone,
-              ),
+              StatusPill(label: movement.tipo.firestoreValue, tone: typeTone),
               if (movement.categoria != null &&
                   movement.categoria!.trim().isNotEmpty)
                 StatusPill(
-                  label: movement.subcategoria != null &&
+                  label:
+                      movement.subcategoria != null &&
                           movement.subcategoria!.trim().isNotEmpty
                       ? '${movement.categoria} · ${movement.subcategoria}'
                       : movement.categoria!,
                   tone: StatusPillTone.neutral,
                 ),
               if (budgetName != null)
-                StatusPill(
-                  label: budgetName,
-                  tone: StatusPillTone.blue,
-                ),
+                StatusPill(label: budgetName, tone: StatusPillTone.blue),
               if (movement.cuotaTotal > 1)
                 StatusPill(
                   label: 'Cuota ${movement.cuota}',

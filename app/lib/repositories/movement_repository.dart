@@ -132,11 +132,14 @@ class MovementRepository {
     );
   }
 
-  Stream<List<Movement>> watchInstallments(String householdId, String grupoCuotasId) {
+  Stream<List<Movement>> watchInstallments(
+    String householdId,
+    String grupoCuotasId,
+  ) {
     return mapSnapshots(
-      _collection(householdId)
-          .where('grupoCuotasId', isEqualTo: grupoCuotasId)
-          .orderBy('cuotaActual'),
+      _collection(
+        householdId,
+      ).where('grupoCuotasId', isEqualTo: grupoCuotasId).orderBy('cuotaActual'),
       Movement.fromDoc,
     );
   }
@@ -151,9 +154,9 @@ class MovementRepository {
   Future<Movement> create(String householdId, Movement draft) async {
     final id = draft.id.trim().isEmpty ? newUuidV4() : draft.id.trim();
     final movement = draft.withId(id);
-    await _collection(householdId)
-        .doc(id)
-        .set(movement.toFirestore(isCreate: true));
+    await _collection(
+      householdId,
+    ).doc(id).set(movement.toFirestore(isCreate: true));
 
     if (movement.tipo == MovementType.pagoTarjeta &&
         movement.cuentaDestinoId != null &&
@@ -175,14 +178,16 @@ class MovementRepository {
           debugPrint('Error syncTaxChild in create: $e');
         }
       }
-    } else if (movement.tipo == MovementType.gasto && !movement.esImpuestoTarjeta) {
+    } else if (movement.tipo == MovementType.gasto &&
+        !movement.esImpuestoTarjeta) {
       try {
-        await CardPaymentService(firestore: _paths.firestore)
-            .syncCardPaymentForExpense(
-              householdId,
-              movement.cuentaId,
-              movement.fecha,
-            );
+        await CardPaymentService(
+          firestore: _paths.firestore,
+        ).syncCardPaymentForExpense(
+          householdId,
+          movement.cuentaId,
+          movement.fecha,
+        );
       } catch (e) {
         if (kDebugMode) {
           debugPrint('Error syncCardPaymentForExpense in create: $e');
@@ -194,14 +199,33 @@ class MovementRepository {
   }
 
   Future<void> update(String householdId, Movement movement) async {
-    await _collection(householdId)
-        .doc(movement.id)
-        .update(movement.toFirestore(isCreate: false));
+    // Leer el movimiento original para detectar cambios
+    final originalMovement = await getById(householdId, movement.id);
+
+    await _collection(
+      householdId,
+    ).doc(movement.id).update(movement.toFirestore(isCreate: false));
 
     if (movement.tipo == MovementType.pagoTarjeta &&
         movement.cuentaDestinoId != null &&
         movement.fechaCierre != null) {
       try {
+        // Verificar si cambió cuentaDestinoId
+        final oldCardAccountId = originalMovement?.cuentaDestinoId;
+        final newCardAccountId = movement.cuentaDestinoId;
+
+        if (oldCardAccountId != null && oldCardAccountId != newCardAccountId) {
+          // Recalcular tarjeta ANTIGUA (siguiente pago después del ciclo antiguo)
+          await CardPaymentService(
+            firestore: _paths.firestore,
+          ).recalculateNextCardPaymentCascading(
+            householdId,
+            oldCardAccountId,
+            originalMovement!.fechaCierre!,
+          );
+        }
+
+        // Recalcular tarjeta NUEVA
         await CardPaymentService(firestore: _paths.firestore).syncTaxChild(
           householdId,
           movement.id,
@@ -218,14 +242,28 @@ class MovementRepository {
           debugPrint('Error syncTaxChild in update: $e');
         }
       }
-    } else if (movement.tipo == MovementType.gasto && !movement.esImpuestoTarjeta) {
+    } else if (movement.tipo == MovementType.gasto &&
+        !movement.esImpuestoTarjeta) {
       try {
-        await CardPaymentService(firestore: _paths.firestore)
-            .syncCardPaymentForExpense(
-              householdId,
-              movement.cuentaId,
-              movement.fecha,
-            );
+        // Verificar si cambió cuentaId
+        final oldCuentaId = originalMovement?.cuentaId;
+        final newCuentaId = movement.cuentaId;
+
+        if (oldCuentaId != null && oldCuentaId != newCuentaId) {
+          // Recalcular Pago Tarjeta para cuenta ANTIGUA
+          await CardPaymentService(
+            firestore: _paths.firestore,
+          ).syncCardPaymentForExpense(householdId, oldCuentaId, movement.fecha);
+        }
+
+        // Recalcular Pago Tarjeta para cuenta NUEVA
+        await CardPaymentService(
+          firestore: _paths.firestore,
+        ).syncCardPaymentForExpense(
+          householdId,
+          movement.cuentaId,
+          movement.fecha,
+        );
       } catch (e) {
         if (kDebugMode) {
           debugPrint('Error syncCardPaymentForExpense in update: $e');
@@ -256,25 +294,25 @@ class MovementRepository {
           mov.fechaCierre != null) {
         try {
           // Recalcular el siguiente pago de tarjeta en cascada (el que cierra después del eliminado).
-          await CardPaymentService(firestore: _paths.firestore)
-              .syncCardPaymentForExpense(
-                householdId,
-                mov.cuentaDestinoId!,
-                mov.fechaCierre!,
-              );
+          await CardPaymentService(
+            firestore: _paths.firestore,
+          ).recalculateNextCardPaymentCascading(
+            householdId,
+            mov.cuentaDestinoId!,
+            mov.fechaCierre!,
+          );
         } catch (e) {
           if (kDebugMode) {
-            debugPrint('Error syncCardPaymentForExpense in delete: $e');
+            debugPrint(
+              'Error recalculateNextCardPaymentCascading in delete: $e',
+            );
           }
         }
       } else if (mov.tipo == MovementType.gasto && !mov.esImpuestoTarjeta) {
         try {
-          await CardPaymentService(firestore: _paths.firestore)
-              .syncCardPaymentForExpense(
-                householdId,
-                mov.cuentaId,
-                mov.fecha,
-              );
+          await CardPaymentService(
+            firestore: _paths.firestore,
+          ).syncCardPaymentForExpense(householdId, mov.cuentaId, mov.fecha);
         } catch (e) {
           if (kDebugMode) {
             debugPrint('Error syncCardPaymentForExpense in delete: $e');

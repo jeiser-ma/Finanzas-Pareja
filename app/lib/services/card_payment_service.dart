@@ -27,9 +27,9 @@ class CyclePreview {
 
 class CardPaymentService {
   CardPaymentService({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance,
-        _movementRepo = MovementRepository(firestore: firestore),
-        _accountRepo = AccountRepository(firestore: firestore);
+    : _firestore = firestore ?? FirebaseFirestore.instance,
+      _movementRepo = MovementRepository(firestore: firestore),
+      _accountRepo = AccountRepository(firestore: firestore);
 
   final FirebaseFirestore _firestore;
   final MovementRepository _movementRepo;
@@ -166,15 +166,14 @@ class CardPaymentService {
 
     String? cicloInicio;
     String fuenteCierreAnterior = '';
-    if (prevClose != null) {
+    if (prevClose != null && prevClose.isNotEmpty) {
       final dt = parseIsoDate(prevClose);
       if (dt != null) {
         cicloInicio = toIsoDate(dt.add(const Duration(days: 1)));
-      } else {
-        cicloInicio = prevClose;
+        fuenteCierreAnterior = 'pago';
       }
-      fuenteCierreAnterior = 'pago';
-    } else if (diaCierre != null) {
+    }
+    if (cicloInicio == null && diaCierre != null && diaCierre > 0) {
       final dtClose = parseIsoDate(effectiveClose) ?? DateTime.now();
       int y = dtClose.year;
       int m = dtClose.month - 1;
@@ -219,12 +218,14 @@ class CardPaymentService {
     required String pagoUsuarioUid,
     String? prevCloseKey,
   }) async {
-    final prev = prevCloseKey ?? await findPreviousClose(
-      householdId,
-      cardAccountId,
-      closeKey,
-      excludeId: pagoTarjetaId,
-    );
+    final prev =
+        prevCloseKey ??
+        await findPreviousClose(
+          householdId,
+          cardAccountId,
+          closeKey,
+          excludeId: pagoTarjetaId,
+        );
 
     final consumos = await sumCycleConsumptions(
       householdId,
@@ -356,7 +357,11 @@ class CardPaymentService {
       }
     }
 
-    await _recalculateNextCardPaymentCascading(householdId, cardAccountId, closeKey);
+    await recalculateNextCardPaymentCascading(
+      householdId,
+      cardAccountId,
+      closeKey,
+    );
   }
 
   Future<void> _createTaxChild(
@@ -415,7 +420,7 @@ class CardPaymentService {
     }
   }
 
-  Future<void> _recalculateNextCardPaymentCascading(
+  Future<void> recalculateNextCardPaymentCascading(
     String householdId,
     String cardAccountId,
     String currentCloseKey,
@@ -434,7 +439,8 @@ class CardPaymentService {
     if (snapshot.docs.isEmpty) return;
     final nextDoc = snapshot.docs.first;
     final nextMovement = Movement.fromDoc(nextDoc);
-    if (nextMovement.fechaCierre != null && nextMovement.cuentaDestinoId != null) {
+    if (nextMovement.fechaCierre != null &&
+        nextMovement.cuentaDestinoId != null) {
       await syncTaxChild(
         householdId,
         nextMovement.id,
@@ -455,6 +461,12 @@ class CardPaymentService {
     String cardAccountId,
     String expenseDateIso,
   ) async {
+    // Validar que cardAccountId sea realmente una tarjeta (tipo pasivo)
+    final account = await _accountRepo.getById(householdId, cardAccountId);
+    if (account == null || account.tipo != AccountType.pasivo) {
+      return;
+    }
+
     final snapshot = await _firestore
         .collection('households')
         .doc(householdId)

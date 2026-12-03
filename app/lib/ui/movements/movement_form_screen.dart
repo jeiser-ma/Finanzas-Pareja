@@ -137,7 +137,7 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
       return;
     }
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 400), () {
+    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
       _fetchCyclePreview();
     });
   }
@@ -673,7 +673,8 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  if (_cyclePreview != null && _cyclePreview!.cierreAnterior != null)
+                  if (_cyclePreview != null &&
+                      _cyclePreview!.cierreAnterior != null)
                     AppPanel(
                       radius: 13,
                       backgroundColor: AppColors.bg,
