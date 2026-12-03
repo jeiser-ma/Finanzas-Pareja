@@ -117,9 +117,7 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
     _cuentaDestinoId = src?.cuentaDestinoId;
     _categoria = src?.categoria;
     _subcategoria = src?.subcategoria;
-    _presupuestoId = src != null
-        ? src.presupuestoId
-        : _defaultActiveBudgetId();
+    _presupuestoId = src != null ? src.presupuestoId : _defaultActiveBudgetId();
     _fecha = (src != null && !widget.isClone) ? src.fecha : todayIso();
     _fechaCierre = (src != null && !widget.isClone) ? src.fechaCierre : null;
 
@@ -166,7 +164,8 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
           }
         });
       }
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('Error in _fetchCyclePreview: $e\n$st');
     } finally {
       if (mounted) setState(() => _loadingCyclePreview = false);
     }
@@ -219,8 +218,8 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
   }
 
   Future<void> _pickDate({required bool isCloseDate}) async {
-    final current = parseIsoDate(isCloseDate ? _fechaCierre : _fecha) ??
-        DateTime.now();
+    final current =
+        parseIsoDate(isCloseDate ? _fechaCierre : _fecha) ?? DateTime.now();
     final picked = await showDatePicker(
       context: context,
       initialDate: current,
@@ -291,7 +290,9 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
         cuotaTotal: _isEdit ? widget.existing!.cuotaTotal : 1,
         grupoCuotasId: _isEdit ? widget.existing!.grupoCuotasId : null,
         fechaCierre: _tipo == MovementType.pagoTarjeta ? _fechaCierre : null,
-        pagoTarjetaPadreId: _isEdit ? widget.existing!.pagoTarjetaPadreId : null,
+        pagoTarjetaPadreId: _isEdit
+            ? widget.existing!.pagoTarjetaPadreId
+            : null,
         impuestoHijoId: _isEdit ? widget.existing!.impuestoHijoId : null,
         esImpuestoTarjeta: _isEdit ? widget.existing!.esImpuestoTarjeta : false,
         source: _isEdit ? widget.existing!.source : MovementSource.manual,
@@ -404,9 +405,9 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                           onTap: _saving
                               ? null
                               : () => setState(() {
-                                    _tipo = tipo;
-                                    _syncAccountsForType();
-                                  }),
+                                  _tipo = tipo;
+                                  _syncAccountsForType();
+                                }),
                         ),
                         const SizedBox(width: 8),
                       ],
@@ -468,9 +469,9 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                             onTap: _saving
                                 ? null
                                 : () => setState(() {
-                                      _cuentaId = acc.id;
-                                      _syncAccountsForType();
-                                    }),
+                                    _cuentaId = acc.id;
+                                    _syncAccountsForType();
+                                  }),
                           ),
                           const SizedBox(width: 8),
                         ],
@@ -504,9 +505,17 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                               active: _cuentaDestinoId == acc.id,
                               onTap: _saving
                                   ? null
-                                  : () => setState(
-                                        () => _cuentaDestinoId = acc.id,
-                                      ),
+                                  : () => setState(() {
+                                      _cuentaDestinoId = acc.id;
+                                      if (_tipo == MovementType.pagoTarjeta) {
+                                        _fechaCierre = _cardPaymentService
+                                            .suggestFechaCierre(
+                                              _fecha,
+                                              acc.diaCierre,
+                                            );
+                                      }
+                                      _fetchCyclePreview();
+                                    }),
                             ),
                             const SizedBox(width: 8),
                           ],
@@ -664,6 +673,31 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
+                  if (_cyclePreview != null && _cyclePreview!.cierreAnterior != null)
+                    AppPanel(
+                      radius: 13,
+                      backgroundColor: AppColors.bg,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Cierre anterior',
+                            style: AppTextStyles.muted,
+                          ),
+                          Text(
+                            formatDisplayDate(_cyclePreview!.cierreAnterior!),
+                            style: AppTextStyles.body.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 14),
                   if (_loadingCyclePreview)
                     const Center(
                       child: Padding(
@@ -685,13 +719,15 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                                 'Ciclo de tarjeta',
                                 style: AppTextStyles.muted,
                               ),
-                              if (_cyclePreview!.fuenteCierreAnterior.isNotEmpty)
+                              if (_cyclePreview!
+                                  .fuenteCierreAnterior
+                                  .isNotEmpty)
                                 StatusPill(
                                   label:
                                       _cyclePreview!.fuenteCierreAnterior ==
                                           'pago'
-                                          ? 'Pago anterior'
-                                          : 'Día cierre',
+                                      ? 'Pago anterior'
+                                      : 'Día cierre',
                                   tone: StatusPillTone.blue,
                                 ),
                             ],
@@ -699,7 +735,9 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                           const SizedBox(height: 6),
                           Text(
                             'Desde: ${_cyclePreview!.cicloInicio != null ? formatDisplayDate(_cyclePreview!.cicloInicio!) : '—'} al ${formatDisplayDate(_cyclePreview!.fechaCierre)}',
-                            style: AppTextStyles.body.copyWith(fontWeight: FontWeight.w700),
+                            style: AppTextStyles.body.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Row(
@@ -711,7 +749,10 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                               ),
                               Text(
                                 'Impuesto est.: ${formatMoney(_cyclePreview!.impuestoEstimado)}',
-                                style: AppTextStyles.caption.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                                style: AppTextStyles.caption.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
                             ],
                           ),
@@ -761,7 +802,9 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                 child: AppPrimaryButton(
-                  label: _isEdit ? 'Actualizar movimiento' : 'Guardar movimiento',
+                  label: _isEdit
+                      ? 'Actualizar movimiento'
+                      : 'Guardar movimiento',
                   busy: _saving,
                   onPressed: _submit,
                 ),

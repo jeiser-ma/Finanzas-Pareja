@@ -245,23 +245,64 @@ class CardPaymentService {
       if (existingHijoId != null && existingHijoId.isNotEmpty) {
         final hijo = await _movementRepo.getById(householdId, existingHijoId);
         if (hijo != null) {
+          // Solo actualizar el monto del hijo, preservando el resto de campos.
           final updatedHijo = Movement(
             id: hijo.id,
-            fecha: pagoFecha,
-            tipo: MovementType.gasto,
-            cuentaId: cardAccountId,
-            concepto: 'Cargos bancarios',
-            detalles: 'Impuesto automático pago tarjeta',
+            fecha: hijo.fecha,
+            tipo: hijo.tipo,
+            cuentaId: hijo.cuentaId,
+            cuentaDestinoId: hijo.cuentaDestinoId,
+            presupuestoId: hijo.presupuestoId,
+            concepto: hijo.concepto,
+            detalles: hijo.detalles,
             monto: tax,
-            categoria: 'Impuestos',
-            subcategoria: 'Bancarios',
-            usuarioUids: [pagoUsuarioUid],
-            esImpuestoTarjeta: true,
-            pagoTarjetaPadreId: pagoTarjetaId,
-            createdByUid: pagoUsuarioUid,
+            categoria: hijo.categoria,
+            subcategoria: hijo.subcategoria,
+            usuarioUids: hijo.usuarioUids,
+            cuota: hijo.cuota,
+            cuotaActual: hijo.cuotaActual,
+            cuotaTotal: hijo.cuotaTotal,
+            grupoCuotasId: hijo.grupoCuotasId,
+            fechaCierre: hijo.fechaCierre,
+            pagoTarjetaPadreId: hijo.pagoTarjetaPadreId,
+            impuestoHijoId: hijo.impuestoHijoId,
+            esImpuestoTarjeta: hijo.esImpuestoTarjeta,
+            source: hijo.source,
+            createdByUid: hijo.createdByUid,
+            createdAt: hijo.createdAt,
+            updatedAt: hijo.updatedAt,
           );
           await _movementRepo.update(householdId, updatedHijo);
+          // Asegurar que el padre apunte al hijo existente.
+          if (pagoMov.impuestoHijoId != existingHijoId) {
+            final parentWithHijo = Movement(
+              id: pagoMov.id,
+              fecha: pagoMov.fecha,
+              tipo: pagoMov.tipo,
+              cuentaId: pagoMov.cuentaId,
+              cuentaDestinoId: pagoMov.cuentaDestinoId,
+              presupuestoId: pagoMov.presupuestoId,
+              concepto: pagoMov.concepto,
+              detalles: pagoMov.detalles,
+              monto: pagoMov.monto,
+              categoria: pagoMov.categoria,
+              subcategoria: pagoMov.subcategoria,
+              usuarioUids: pagoMov.usuarioUids,
+              cuota: pagoMov.cuota,
+              cuotaActual: pagoMov.cuotaActual,
+              cuotaTotal: pagoMov.cuotaTotal,
+              grupoCuotasId: pagoMov.grupoCuotasId,
+              fechaCierre: pagoMov.fechaCierre,
+              pagoTarjetaPadreId: pagoMov.pagoTarjetaPadreId,
+              impuestoHijoId: existingHijoId,
+              esImpuestoTarjeta: pagoMov.esImpuestoTarjeta,
+              source: pagoMov.source,
+              createdByUid: pagoMov.createdByUid,
+            );
+            await _movementRepo.update(householdId, parentWithHijo);
+          }
         } else {
+          // El hijo referenciado ya no existe: crear uno nuevo.
           await _createTaxChild(
             householdId,
             pagoTarjetaId,
@@ -284,31 +325,34 @@ class CardPaymentService {
     } else {
       if (existingHijoId != null && existingHijoId.isNotEmpty) {
         await _movementRepo.delete(householdId, existingHijoId);
-        final updatedParent = Movement(
-          id: pagoMov.id,
-          fecha: pagoMov.fecha,
-          tipo: pagoMov.tipo,
-          cuentaId: pagoMov.cuentaId,
-          cuentaDestinoId: pagoMov.cuentaDestinoId,
-          presupuestoId: pagoMov.presupuestoId,
-          concepto: pagoMov.concepto,
-          detalles: pagoMov.detalles,
-          monto: pagoMov.monto,
-          categoria: pagoMov.categoria,
-          subcategoria: pagoMov.subcategoria,
-          usuarioUids: pagoMov.usuarioUids,
-          cuota: pagoMov.cuota,
-          cuotaActual: pagoMov.cuotaActual,
-          cuotaTotal: pagoMov.cuotaTotal,
-          grupoCuotasId: pagoMov.grupoCuotasId,
-          fechaCierre: pagoMov.fechaCierre,
-          pagoTarjetaPadreId: pagoMov.pagoTarjetaPadreId,
-          impuestoHijoId: null,
-          esImpuestoTarjeta: pagoMov.esImpuestoTarjeta,
-          source: pagoMov.source,
-          createdByUid: pagoMov.createdByUid,
-        );
-        await _movementRepo.update(householdId, updatedParent);
+        // Limpiar la referencia impuestoHijoId en el padre.
+        if (pagoMov.impuestoHijoId != null) {
+          final updatedParent = Movement(
+            id: pagoMov.id,
+            fecha: pagoMov.fecha,
+            tipo: pagoMov.tipo,
+            cuentaId: pagoMov.cuentaId,
+            cuentaDestinoId: pagoMov.cuentaDestinoId,
+            presupuestoId: pagoMov.presupuestoId,
+            concepto: pagoMov.concepto,
+            detalles: pagoMov.detalles,
+            monto: pagoMov.monto,
+            categoria: pagoMov.categoria,
+            subcategoria: pagoMov.subcategoria,
+            usuarioUids: pagoMov.usuarioUids,
+            cuota: pagoMov.cuota,
+            cuotaActual: pagoMov.cuotaActual,
+            cuotaTotal: pagoMov.cuotaTotal,
+            grupoCuotasId: pagoMov.grupoCuotasId,
+            fechaCierre: pagoMov.fechaCierre,
+            pagoTarjetaPadreId: pagoMov.pagoTarjetaPadreId,
+            impuestoHijoId: null,
+            esImpuestoTarjeta: pagoMov.esImpuestoTarjeta,
+            source: pagoMov.source,
+            createdByUid: pagoMov.createdByUid,
+          );
+          await _movementRepo.update(householdId, updatedParent);
+        }
       }
     }
 

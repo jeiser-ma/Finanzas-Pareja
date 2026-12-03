@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../core/ids.dart';
 import '../models/domain_enums.dart';
@@ -169,7 +170,11 @@ class MovementRepository {
               ? movement.usuarioUids.first
               : '',
         );
-      } catch (_) {}
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('Error syncTaxChild in create: $e');
+        }
+      }
     } else if (movement.tipo == MovementType.gasto && !movement.esImpuestoTarjeta) {
       try {
         await CardPaymentService(firestore: _paths.firestore)
@@ -178,7 +183,11 @@ class MovementRepository {
               movement.cuentaId,
               movement.fecha,
             );
-      } catch (_) {}
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('Error syncCardPaymentForExpense in create: $e');
+        }
+      }
     }
 
     return movement;
@@ -204,7 +213,11 @@ class MovementRepository {
               ? movement.usuarioUids.first
               : '',
         );
-      } catch (_) {}
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('Error syncTaxChild in update: $e');
+        }
+      }
     } else if (movement.tipo == MovementType.gasto && !movement.esImpuestoTarjeta) {
       try {
         await CardPaymentService(firestore: _paths.firestore)
@@ -213,7 +226,11 @@ class MovementRepository {
               movement.cuentaId,
               movement.fecha,
             );
-      } catch (_) {}
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('Error syncCardPaymentForExpense in update: $e');
+        }
+      }
     }
   }
 
@@ -223,7 +240,11 @@ class MovementRepository {
       if (mov.impuestoHijoId != null && mov.impuestoHijoId!.isNotEmpty) {
         try {
           await _collection(householdId).doc(mov.impuestoHijoId).delete();
-        } catch (_) {}
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('Error deleting impuesto hijo: $e');
+          }
+        }
       }
     }
 
@@ -234,13 +255,18 @@ class MovementRepository {
           mov.cuentaDestinoId != null &&
           mov.fechaCierre != null) {
         try {
+          // Recalcular el siguiente pago de tarjeta en cascada (el que cierra después del eliminado).
           await CardPaymentService(firestore: _paths.firestore)
               .syncCardPaymentForExpense(
                 householdId,
                 mov.cuentaDestinoId!,
                 mov.fechaCierre!,
               );
-        } catch (_) {}
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('Error syncCardPaymentForExpense in delete: $e');
+          }
+        }
       } else if (mov.tipo == MovementType.gasto && !mov.esImpuestoTarjeta) {
         try {
           await CardPaymentService(firestore: _paths.firestore)
@@ -249,7 +275,11 @@ class MovementRepository {
                 mov.cuentaId,
                 mov.fecha,
               );
-        } catch (_) {}
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('Error syncCardPaymentForExpense in delete: $e');
+          }
+        }
       }
     }
   }
