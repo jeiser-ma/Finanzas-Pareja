@@ -232,8 +232,20 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
         _fechaCierre = toIsoDate(picked);
       } else {
         _fecha = toIsoDate(picked);
+        if (_tipo == MovementType.pagoTarjeta && _cuentaDestinoId != null) {
+          final destAcc = widget.accounts
+              .where((a) => a.id == _cuentaDestinoId)
+              .firstOrNull;
+          _fechaCierre = _cardPaymentService.suggestFechaCierre(
+            _fecha,
+            destAcc?.diaCierre,
+          );
+        }
       }
     });
+    if (_tipo == MovementType.pagoTarjeta) {
+      _fetchCyclePreview();
+    }
   }
 
   Future<void> _submit() async {

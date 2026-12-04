@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../core/dates.dart';
 import '../core/ids.dart';
@@ -76,24 +77,29 @@ class CardPaymentService {
     String currentCloseKey, {
     String? excludeId,
   }) async {
-    final snapshot = await _firestore
-        .collection('households')
-        .doc(householdId)
-        .collection('movements')
-        .where('cuentaDestinoId', isEqualTo: cardAccountId)
-        .where('tipo', isEqualTo: MovementType.pagoTarjeta.firestoreValue)
-        .where('fechaCierre', isLessThan: currentCloseKey)
-        .orderBy('fechaCierre', descending: true)
-        .limit(10)
-        .get();
+    try {
+      final snapshot = await _firestore
+          .collection('households')
+          .doc(householdId)
+          .collection('movements')
+          .where('cuentaDestinoId', isEqualTo: cardAccountId)
+          .where('tipo', isEqualTo: MovementType.pagoTarjeta.firestoreValue)
+          .get();
 
-    for (final doc in snapshot.docs) {
-      if (excludeId != null && doc.id == excludeId) continue;
-      final data = doc.data();
-      final fc = data['fechaCierre'] as String?;
-      if (fc != null && fc.isNotEmpty) {
-        return fc;
+      String? bestMatch;
+      for (final doc in snapshot.docs) {
+        if (excludeId != null && doc.id == excludeId) continue;
+        final data = doc.data();
+        final fc = data['fechaCierre'] as String?;
+        if (fc != null && fc.isNotEmpty && fc.compareTo(currentCloseKey) < 0) {
+          if (bestMatch == null || fc.compareTo(bestMatch) > 0) {
+            bestMatch = fc;
+          }
+        }
       }
+      return bestMatch;
+    } catch (e) {
+      debugPrint('findPreviousClose error: $e');
     }
     return null;
   }
@@ -106,28 +112,38 @@ class CardPaymentService {
     String closeKey, {
     String? excludeMovementId,
   }) async {
-    Query<Map<String, dynamic>> query = _firestore
-        .collection('households')
-        .doc(householdId)
-        .collection('movements')
-        .where('cuentaId', isEqualTo: cardAccountId)
-        .where('tipo', isEqualTo: MovementType.gasto.firestoreValue);
+    try {
+      final snapshot = await _firestore
+          .collection('households')
+          .doc(householdId)
+          .collection('movements')
+          .where('cuentaId', isEqualTo: cardAccountId)
+          .where('tipo', isEqualTo: MovementType.gasto.firestoreValue)
+          .get();
 
-    if (prevCloseKey != null && prevCloseKey.isNotEmpty) {
-      query = query.where('fecha', isGreaterThan: prevCloseKey);
+      double total = 0;
+      for (final doc in snapshot.docs) {
+        if (excludeMovementId != null && doc.id == excludeMovementId) continue;
+        final data = doc.data();
+        if (data['esImpuestoTarjeta'] == true) continue;
+        final fecha = data['fecha'] as String? ?? '';
+        if (fecha.isEmpty) continue;
+        if (prevCloseKey != null &&
+            prevCloseKey.isNotEmpty &&
+            fecha.compareTo(prevCloseKey) <= 0) {
+          continue;
+        }
+        if (fecha.compareTo(closeKey) > 0) {
+          continue;
+        }
+        final monto = (data['monto'] as num?)?.toDouble() ?? 0.0;
+        total += monto;
+      }
+      return total;
+    } catch (e) {
+      debugPrint('sumCycleConsumptions error: $e');
+      return 0.0;
     }
-    query = query.where('fecha', isLessThanOrEqualTo: closeKey);
-
-    final snapshot = await query.get();
-    double total = 0;
-    for (final doc in snapshot.docs) {
-      if (excludeMovementId != null && doc.id == excludeMovementId) continue;
-      final data = doc.data();
-      if (data['esImpuestoTarjeta'] == true) continue;
-      final monto = (data['monto'] as num?)?.toDouble() ?? 0.0;
-      total += monto;
-    }
-    return total;
   }
 
   /// Preview del ciclo en tiempo real (sin guardar).
@@ -150,61 +166,76 @@ class CardPaymentService {
       );
     }
 
-    final account = await _accountRepo.getById(householdId, cardAccountId);
-    final diaCierre = account?.diaCierre;
+    try {
+      final account = await _accountRepo.getById(householdId, cardAccountId);
+      final diaCierre = account?.diaCierre;
 
-    final effectiveClose = (closeDateIso != null && closeDateIso.isNotEmpty)
-        ? closeDateIso
-        : suggestFechaCierre(paymentDateIso, diaCierre);
+      final effectiveClose = (closeDateIso != null && closeDateIso.isNotEmpty)
+          ? closeDateIso
+          : suggestFechaCierre(paymentDateIso, diaCierre);
 
-    final prevClose = await findPreviousClose(
-      householdId,
-      cardAccountId,
-      effectiveClose,
-      excludeId: excludeId,
-    );
+      final prevClose = await findPreviousClose(
+        householdId,
+        cardAccountId,
+        effectiveClose,
+        excludeId: excludeId,
+      );
 
-    String? cicloInicio;
-    String fuenteCierreAnterior = '';
-    if (prevClose != null && prevClose.isNotEmpty) {
-      final dt = parseIsoDate(prevClose);
-      if (dt != null) {
-        cicloInicio = toIsoDate(dt.add(const Duration(days: 1)));
+      String? effectivePrevClose = prevClose;
+      String fuenteCierreAnterior = '';
+      if (effectivePrevClose != null && effectivePrevClose.isNotEmpty) {
         fuenteCierreAnterior = 'pago';
+      } else if (diaCierre != null && diaCierre > 0) {
+        final dtClose = parseIsoDate(effectiveClose) ?? DateTime.now();
+        int y = dtClose.year;
+        int m = dtClose.month - 1;
+        if (m == 0) {
+          m = 12;
+          y--;
+        }
+        int lastDay = DateTime(y, m + 1, 0).day;
+        int d = diaCierre > lastDay ? lastDay : diaCierre;
+        effectivePrevClose = toIsoDate(DateTime(y, m, d));
+        fuenteCierreAnterior = 'sugerido';
       }
-    }
-    if (cicloInicio == null && diaCierre != null && diaCierre > 0) {
-      final dtClose = parseIsoDate(effectiveClose) ?? DateTime.now();
-      int y = dtClose.year;
-      int m = dtClose.month - 1;
-      if (m == 0) {
-        m = 12;
-        y--;
+
+      String? cicloInicio;
+      if (effectivePrevClose != null && effectivePrevClose.isNotEmpty) {
+        final dt = parseIsoDate(effectivePrevClose);
+        if (dt != null) {
+          cicloInicio = toIsoDate(dt.add(const Duration(days: 1)));
+        }
       }
-      int lastDay = DateTime(y, m + 1, 0).day;
-      int d = diaCierre > lastDay ? lastDay : diaCierre;
-      cicloInicio = toIsoDate(DateTime(y, m, d));
-      fuenteCierreAnterior = 'sugerido';
+
+      final consumos = await sumCycleConsumptions(
+        householdId,
+        cardAccountId,
+        effectivePrevClose,
+        effectiveClose,
+        excludeMovementId: excludeId,
+      );
+
+      final tax = monto > consumos ? monto - consumos : 0.0;
+
+      return CyclePreview(
+        fechaCierre: effectiveClose,
+        cierreAnterior: effectivePrevClose,
+        cicloInicio: cicloInicio,
+        consumosCiclo: consumos,
+        impuestoEstimado: tax,
+        fuenteCierreAnterior: fuenteCierreAnterior,
+      );
+    } catch (e) {
+      final effectiveClose = closeDateIso ?? paymentDateIso;
+      return CyclePreview(
+        fechaCierre: effectiveClose,
+        cierreAnterior: null,
+        cicloInicio: null,
+        consumosCiclo: 0.0,
+        impuestoEstimado: monto,
+        fuenteCierreAnterior: '',
+      );
     }
-
-    final consumos = await sumCycleConsumptions(
-      householdId,
-      cardAccountId,
-      prevClose,
-      effectiveClose,
-      excludeMovementId: excludeId,
-    );
-
-    final tax = monto > consumos ? monto - consumos : 0.0;
-
-    return CyclePreview(
-      fechaCierre: effectiveClose,
-      cierreAnterior: prevClose,
-      cicloInicio: cicloInicio,
-      consumosCiclo: consumos,
-      impuestoEstimado: tax,
-      fuenteCierreAnterior: fuenteCierreAnterior,
-    );
   }
 
   /// Sincroniza el gasto hijo `esImpuestoTarjeta: true` para un pago de tarjeta dado.
