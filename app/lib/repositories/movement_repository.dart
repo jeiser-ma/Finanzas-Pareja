@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/dates.dart';
+import '../core/domain_exception.dart';
 import '../core/ids.dart';
 import '../models/domain_enums.dart';
 import '../models/movement.dart';
@@ -317,6 +319,119 @@ class MovementRepository {
           if (kDebugMode) {
             debugPrint('Error syncCardPaymentForExpense in delete: $e');
           }
+        }
+      }
+    }
+  }
+
+  Future<void> splitIntoInstallments(
+    String householdId,
+    Movement original,
+    int totalInstallments,
+    double totalAmount,
+    String firstDateIso,
+  ) async {
+    if (totalInstallments < 2 || totalInstallments > 60) {
+      throw DomainException('Las cuotas deben ser entre 2 y 60.');
+    }
+    if (totalAmount <= 0) {
+      throw DomainException('El monto total debe ser mayor a cero.');
+    }
+
+    final grupoCuotasId = newUuidV4();
+    final baseAmount = double.parse(
+      (totalAmount / totalInstallments).toStringAsFixed(2),
+    );
+    final lastAmount = double.parse(
+      (totalAmount - (baseAmount * (totalInstallments - 1))).toStringAsFixed(2),
+    );
+
+    final batch = _paths.firestore.batch();
+
+    // 1. Update original movement as installment 1
+    final updatedOriginal = Movement(
+      id: original.id,
+      fecha: firstDateIso,
+      tipo: original.tipo,
+      cuentaId: original.cuentaId,
+      cuentaDestinoId: original.cuentaDestinoId,
+      presupuestoId: original.presupuestoId,
+      concepto: original.concepto,
+      detalles: original.detalles,
+      monto: baseAmount,
+      categoria: original.categoria,
+      subcategoria: original.subcategoria,
+      usuarioUids: original.usuarioUids,
+      cuota: '1/$totalInstallments',
+      cuotaActual: 1,
+      cuotaTotal: totalInstallments,
+      grupoCuotasId: grupoCuotasId,
+      fechaCierre: original.fechaCierre,
+      pagoTarjetaPadreId: original.pagoTarjetaPadreId,
+      impuestoHijoId: original.impuestoHijoId,
+      esImpuestoTarjeta: original.esImpuestoTarjeta,
+      source: original.source,
+      createdByUid: original.createdByUid,
+    );
+
+    batch.set(
+      _collection(householdId).doc(original.id),
+      updatedOriginal.toFirestore(isCreate: false),
+    );
+
+    // 2. Create installments 2 to N
+    for (var i = 2; i <= totalInstallments; i++) {
+      final newId = newUuidV4();
+      final date = addMonthsIso(firstDateIso, i - 1);
+      final amount = (i == totalInstallments) ? lastAmount : baseAmount;
+
+      final inst = Movement(
+        id: newId,
+        fecha: date,
+        tipo: original.tipo,
+        cuentaId: original.cuentaId,
+        cuentaDestinoId: original.cuentaDestinoId,
+        presupuestoId: null, // solo la cuota 1 lleva presupuesto
+        concepto: original.concepto,
+        detalles: original.detalles,
+        monto: amount,
+        categoria: original.categoria,
+        subcategoria: original.subcategoria,
+        usuarioUids: original.usuarioUids,
+        cuota: '$i/$totalInstallments',
+        cuotaActual: i,
+        cuotaTotal: totalInstallments,
+        grupoCuotasId: grupoCuotasId,
+        fechaCierre: null,
+        pagoTarjetaPadreId: null,
+        impuestoHijoId: null,
+        esImpuestoTarjeta: false,
+        source: original.source,
+        createdByUid: original.createdByUid,
+      );
+
+      batch.set(
+        _collection(householdId).doc(newId),
+        inst.toFirestore(isCreate: true),
+      );
+    }
+
+    await batch.commit();
+
+    if (original.tipo == MovementType.gasto && !original.esImpuestoTarjeta) {
+      try {
+        await CardPaymentService(
+          firestore: _paths.firestore,
+        ).syncCardPaymentForExpense(
+          householdId,
+          original.cuentaId,
+          original.fecha,
+        );
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint(
+            'Error syncCardPaymentForExpense in splitIntoInstallments: $e',
+          );
         }
       }
     }

@@ -13,6 +13,7 @@ import '../../repositories/movement_repository.dart';
 import '../../services/error_message.dart';
 import '../../session/session_scope.dart';
 import '../../widgets/widgets.dart';
+import 'installment_modal.dart';
 import 'movement_card.dart';
 import 'movement_filters.dart';
 import 'movement_form_screen.dart';
@@ -139,7 +140,7 @@ class MovementsScreenState extends State<MovementsScreen> {
                     }
 
                     return ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
                       children: [
                         MovementFiltersPanel(
                           filter: _filter,
@@ -186,6 +187,15 @@ class MovementsScreenState extends State<MovementsScreen> {
                               ),
                               onDelete: () =>
                                   _deleteMovement(household.id, filtered[i]),
+                              onSplit:
+                                  filtered[i].tipo == MovementType.gasto &&
+                                      filtered[i].cuotaTotal <= 1 &&
+                                      !filtered[i].esImpuestoTarjeta
+                                  ? () => _splitInstallments(
+                                      household.id,
+                                      filtered[i],
+                                    )
+                                  : null,
                             ),
                           ],
                       ],
@@ -196,6 +206,28 @@ class MovementsScreenState extends State<MovementsScreen> {
             );
           },
         );
+      },
+    );
+  }
+
+  Future<void> _splitInstallments(String householdId, Movement movement) async {
+    await showInstallmentModal(
+      context,
+      movement: movement,
+      onSplit: (totalInstallments, totalAmount, firstDateIso) async {
+        await MovementRepository().splitIntoInstallments(
+          householdId,
+          movement,
+          totalInstallments,
+          totalAmount,
+          firstDateIso,
+        );
+        if (mounted) {
+          showAppToast(
+            context,
+            'Movimiento fraccionado en $totalInstallments cuotas.',
+          );
+        }
       },
     );
   }

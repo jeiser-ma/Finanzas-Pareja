@@ -25,3 +25,23 @@ String formatDisplayDate(String iso) {
   if (parts.length != 3) return iso;
   return '${parts[2]}/${parts[1]}/${parts[0]}';
 }
+
+DateTime addMonths(String isoDate, int months) {
+  final dt = parseIsoDate(isoDate) ?? DateTime.now();
+  var year = dt.year;
+  var month = dt.month + months;
+  while (month > 12) {
+    month -= 12;
+    year++;
+  }
+  var day = dt.day;
+  final lastDayOfMonth = DateTime(year, month + 1, 0).day;
+  if (day > lastDayOfMonth) {
+    day = lastDayOfMonth;
+  }
+  return DateTime(year, month, day);
+}
+
+String addMonthsIso(String isoDate, int months) {
+  return toIsoDate(addMonths(isoDate, months));
+}

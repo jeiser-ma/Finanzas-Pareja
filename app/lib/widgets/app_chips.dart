@@ -180,3 +180,46 @@ class UserChip extends StatelessWidget {
     );
   }
 }
+
+/// Avatar circular de usuario sin fondo ni borde de chip (para cards de Cuentas y Movimientos).
+class UserAvatar extends StatelessWidget {
+  const UserAvatar({
+    super.key,
+    required this.nombre,
+    required this.colorHex,
+    this.avatarUrl,
+    this.radius = 10,
+  });
+
+  final String nombre;
+  final String colorHex;
+  final String? avatarUrl;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final baseColor = colorFromHex(colorHex);
+    final avatarBg = Color.lerp(AppColors.bg, baseColor, 0.75)!;
+    final initial = nombre.trim().isEmpty
+        ? '?'
+        : nombre.trim()[0].toUpperCase();
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: avatarBg,
+      backgroundImage: (avatarUrl != null && avatarUrl!.isNotEmpty)
+          ? NetworkImage(avatarUrl!)
+          : null,
+      child: (avatarUrl == null || avatarUrl!.isEmpty)
+          ? Text(
+              initial,
+              style: TextStyle(
+                fontSize: radius * 0.9,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            )
+          : null,
+    );
+  }
+}

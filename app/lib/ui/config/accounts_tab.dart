@@ -85,12 +85,11 @@ class _AccountConfigCard extends StatelessWidget {
               children: [
                 for (final uid in account.titularUids)
                   if (memberMap[uid] != null) ...[
-                    UserChip(
+                    UserAvatar(
                       nombre: memberMap[uid]!.nombre,
                       colorHex: memberMap[uid]!.color,
                       avatarUrl: memberMap[uid]!.avatar,
-                      active: true,
-                      showName: false,
+                      radius: 16,
                     ),
                     const SizedBox(width: 6),
                   ],

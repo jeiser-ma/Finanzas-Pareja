@@ -762,30 +762,12 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                       ),
                     )
                   else if (_cyclePreview != null)
-                    AppPanel(
-                      padding: const EdgeInsets.all(14),
-                      backgroundColor: AppColors.accentBlue.withValues(
-                        alpha: 0.07,
-                      ),
-                      borderColor: AppColors.accentBlue.withValues(alpha: 0.35),
+                    AppAlertCard(
+                      title: 'Resumen del ciclo',
+                      type: AppAlertType.info,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.info_outline_rounded,
-                                size: 16,
-                                color: AppColors.accentBlue,
-                              ),
-                              const SizedBox(width: 6),
-                              const Text(
-                                'Resumen del ciclo',
-                                style: AppTextStyles.muted,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
                           Wrap(
                             spacing: 6,
                             runSpacing: 6,

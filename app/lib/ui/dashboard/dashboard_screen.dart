@@ -32,11 +32,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       stream: _service.watch(householdId),
       builder: (context, snapshot) {
         final data = snapshot.data;
-        final isLoading = snapshot.connectionState == ConnectionState.waiting && data == null;
+        final isLoading =
+            snapshot.connectionState == ConnectionState.waiting && data == null;
         final error = snapshot.error;
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
           children: [
             if (session.error != null) ...[
               ErrorBanner(
@@ -83,10 +84,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
 
             // ── Miembros + flujo por usuario ─────────────────────────────
-            _MembersCard(
-              household: widget.household,
-              data: data,
-            ),
+            _MembersCard(household: widget.household, data: data),
           ],
         );
       },
@@ -127,14 +125,8 @@ class _PatrimonioCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Patrimonio neto',
-                style: AppTextStyles.muted,
-              ),
-              const Text(
-                'Activos − Pasivos',
-                style: AppTextStyles.caption,
-              ),
+              const Text('Patrimonio neto', style: AppTextStyles.muted),
+              const Text('Activos − Pasivos', style: AppTextStyles.caption),
             ],
           ),
           const SizedBox(height: 10),
@@ -242,10 +234,7 @@ class _PatrimonioCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _CuadreRow(
-                            label: 'Diferencia',
-                            monto: diferencia,
-                          ),
+                          _CuadreRow(label: 'Diferencia', monto: diferencia),
                           if (cuadreDetalle.ingresoSinCuenta > 0)
                             _CuadreRow(
                               label: 'Ingresos sin cuenta',
@@ -348,7 +337,10 @@ class _FlujoMesCard extends StatelessWidget {
                   ),
                 ),
           const SizedBox(height: 4),
-          const Text('Ingresos menos gastos del mes', style: AppTextStyles.caption),
+          const Text(
+            'Ingresos menos gastos del mes',
+            style: AppTextStyles.caption,
+          ),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -472,10 +464,7 @@ class _AccountRow extends StatelessWidget {
           Container(
             width: 8,
             height: 8,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -532,8 +521,7 @@ class _TopGastosCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final topTotal =
-        data.topGastos.fold<double>(0, (s, e) => s + e.monto);
+    final topTotal = data.topGastos.fold<double>(0, (s, e) => s + e.monto);
     final total = data.gastosMes > 0 ? data.gastosMes : topTotal;
 
     return AppPanel(
@@ -551,9 +539,7 @@ class _TopGastosCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          ...data.topGastos.map(
-            (cat) => _CategoryRow(cat: cat, total: total),
-          ),
+          ...data.topGastos.map((cat) => _CategoryRow(cat: cat, total: total)),
         ],
       ),
     );
@@ -594,10 +580,7 @@ class _CategoryRow extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 5),
-          AppProgressBar(
-            progress: pct,
-            color: AppColors.expense,
-          ),
+          AppProgressBar(progress: pct, color: AppColors.expense),
         ],
       ),
     );
@@ -795,10 +778,7 @@ class _UserFlujoRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            nombre,
-            style: AppTextStyles.body.copyWith(fontSize: 13),
-          ),
+          Text(nombre, style: AppTextStyles.body.copyWith(fontSize: 13)),
           Text(
             formatMoney(flujo, showSign: true),
             style: AppTextStyles.cardTitle.copyWith(color: color),
@@ -823,4 +803,3 @@ Widget _shimmer({required double height, required double width}) {
     ),
   );
 }
-

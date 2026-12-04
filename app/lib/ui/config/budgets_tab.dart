@@ -73,11 +73,10 @@ class _BudgetConfigCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppPanel(
       radius: 18,
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(12),
       borderColor: budget.activo
           ? AppColors.accentBlue.withValues(alpha: 0.55)
           : AppColors.border,
-      leftAccentColor: budget.activo ? AppColors.primary : null,
       onTap: onEdit,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,33 +118,16 @@ class _BudgetConfigCard extends StatelessWidget {
                 message: budget.activo
                     ? 'Presupuesto activo (tocar para desactivar)'
                     : 'Presupuesto inactivo (tocar para activar)',
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
+                child: IconButton(
+                  onPressed: onActivate,
+                  icon: Icon(
+                    budget.activo
+                        ? Icons.check_circle_rounded
+                        : Icons.check_circle_outline_rounded,
+                    size: 22,
                     color: budget.activo
-                        ? AppColors.editBg
-                        : AppColors.cardSurface,
-                    border: Border.all(
-                      color: budget.activo
-                          ? AppColors.editBorder
-                          : AppColors.border,
-                    ),
-                  ),
-                  child: InkWell(
-                    onTap: onActivate,
-                    customBorder: const CircleBorder(),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Icon(
-                        budget.activo
-                            ? Icons.check_circle_rounded
-                            : Icons.check_circle_outline_rounded,
-                        size: 20,
-                        color: budget.activo
-                            ? AppColors.accentBlue
-                            : AppColors.muted,
-                      ),
-                    ),
+                        ? AppColors.accentBlue
+                        : AppColors.muted,
                   ),
                 ),
               ),

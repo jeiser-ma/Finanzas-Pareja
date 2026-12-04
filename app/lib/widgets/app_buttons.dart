@@ -92,6 +92,7 @@ class AppPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FilledButton(
+      style: FilledButton.styleFrom(shape: const StadiumBorder()),
       onPressed: busy ? null : onPressed,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -137,10 +138,7 @@ class AppSecondaryButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: 17),
-            const SizedBox(width: 6),
-          ],
+          if (icon != null) ...[Icon(icon, size: 17), const SizedBox(width: 6)],
           Text(label),
         ],
       ),

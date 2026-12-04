@@ -102,7 +102,7 @@ class AppBottomNav extends StatelessWidget {
             children: [
               for (var i = 0; i < items.length; i++)
                 Expanded(
-                  child: _NavButton(
+                  child: AppNavButton(
                     item: items[i],
                     active: i == currentIndex,
                     onTap: () => onSelect(i),
@@ -116,8 +116,9 @@ class AppBottomNav extends StatelessWidget {
   }
 }
 
-class _NavButton extends StatelessWidget {
-  const _NavButton({
+class AppNavButton extends StatelessWidget {
+  const AppNavButton({
+    super.key,
     required this.item,
     required this.active,
     required this.onTap,
@@ -132,7 +133,7 @@ class _NavButton extends StatelessWidget {
     final color = active ? AppColors.accentBlue : AppColors.placeholder;
     return Material(
       color: active ? AppColors.card : Colors.transparent,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(48),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -141,13 +142,13 @@ class _NavButton extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(item.icon, size: 22, color: color),
-              const SizedBox(height: 4),
+              Icon(item.icon, size: 28, color: color),
+              /*const SizedBox(height: 0),*/
               Text(
                 item.label,
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  fontSize: 10,
+                  fontWeight: active ? FontWeight.w400 : FontWeight.w300,
                   color: color,
                 ),
                 maxLines: 1,
@@ -161,7 +162,7 @@ class _NavButton extends StatelessWidget {
   }
 }
 
-/// FAB cuadrado redondeado azul (`58x58`, radio `20`) estilo `.fab`.
+/// FAB circular azul (`54x54`) estilo `.fab`.
 class AppFab extends StatelessWidget {
   const AppFab({
     super.key,
@@ -182,14 +183,15 @@ class AppFab extends StatelessWidget {
         color: AppColors.primary,
         elevation: 8,
         shadowColor: Colors.black.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(20),
+        shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
+          customBorder: const CircleBorder(),
           child: SizedBox(
-            width: 58,
-            height: 58,
-            child: Icon(icon, size: 28, color: Colors.white),
+            width: 54,
+            height: 54,
+            child: Icon(icon, size: 26, color: Colors.white),
           ),
         ),
       ),

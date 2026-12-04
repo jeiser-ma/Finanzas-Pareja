@@ -161,7 +161,7 @@ class ConfigScreenState extends State<ConfigScreen> {
     final uid = session.firebaseUser!.uid;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
       children: [
         AppPanel(
           padding: const EdgeInsets.all(16),

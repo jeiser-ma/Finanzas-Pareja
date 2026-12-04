@@ -22,6 +22,7 @@ class MovementCard extends StatelessWidget {
     required this.onEdit,
     required this.onClone,
     required this.onDelete,
+    this.onSplit,
   });
 
   final Movement movement;
@@ -31,6 +32,7 @@ class MovementCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onClone;
   final VoidCallback onDelete;
+  final VoidCallback? onSplit;
 
   @override
   Widget build(BuildContext context) {
@@ -81,12 +83,11 @@ class MovementCard extends StatelessWidget {
                         children: [
                           for (final uid in movement.usuarioUids)
                             if (memberMap[uid] != null)
-                              UserChip(
+                              UserAvatar(
                                 nombre: memberMap[uid]!.nombre,
                                 colorHex: memberMap[uid]!.color,
                                 avatarUrl: memberMap[uid]!.avatar,
-                                active: true,
-                                showName: false,
+                                radius: 16,
                               ),
                         ],
                       ),
@@ -166,6 +167,20 @@ class MovementCard extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  if (movement.tipo == MovementType.gasto &&
+                      movement.cuotaTotal <= 1 &&
+                      !movement.esImpuestoTarjeta &&
+                      onSplit != null) ...[
+                    AppIconButton(
+                      icon: Icons.call_split_rounded,
+                      tone: AppIconButtonTone.edit,
+                      tooltip: 'Fraccionar en cuotas',
+                      size: 36,
+                      iconSize: 18,
+                      onPressed: onSplit,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   AppIconButton(
                     icon: Icons.edit_outlined,
                     tone: AppIconButtonTone.edit,
