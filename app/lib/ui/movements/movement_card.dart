@@ -51,7 +51,7 @@ class MovementCard extends StatelessWidget {
     final (amountColor, amountPrefix) = switch (movement.tipo) {
       MovementType.ingreso => (AppColors.income, '+'),
       MovementType.gasto => (AppColors.expense, '-'),
-      MovementType.transferencia ||
+      MovementType.transferencia => (Colors.white, ''),
       MovementType.pagoTarjeta => (AppColors.accentBlueSoft, ''),
     };
 
@@ -71,16 +71,41 @@ class MovementCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Column(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: AppTextStyles.cardTitle),
-                    const SizedBox(height: 4),
-                    Text(
-                      destName == null
-                          ? '${formatDisplayDate(movement.fecha)} · $accountName'
-                          : '${formatDisplayDate(movement.fecha)} · $accountName → $destName',
-                      style: AppTextStyles.caption,
+                    if (movement.usuarioUids.isNotEmpty) ...[
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (final uid in movement.usuarioUids)
+                            if (memberMap[uid] != null)
+                              UserChip(
+                                nombre: memberMap[uid]!.nombre,
+                                colorHex: memberMap[uid]!.color,
+                                avatarUrl: memberMap[uid]!.avatar,
+                                active: true,
+                                showName: false,
+                              ),
+                        ],
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: AppTextStyles.cardTitle),
+                          const SizedBox(height: 4),
+                          Text(
+                            destName == null
+                                ? '${formatDisplayDate(movement.fecha)} · $accountName'
+                                : '${formatDisplayDate(movement.fecha)} · $accountName → $destName',
+                            style: AppTextStyles.caption,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -131,32 +156,16 @@ class MovementCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(movement.detalles, style: AppTextStyles.muted),
           ],
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.only(top: 10),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: AppColors.borderSubtle)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final uid in movement.usuarioUids)
-                        if (memberMap[uid] != null)
-                          UserChip(
-                            nombre: memberMap[uid]!.nombre,
-                            colorHex: memberMap[uid]!.color,
-                            avatarUrl: memberMap[uid]!.avatar,
-                            active: true,
-                          ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (!movement.esImpuestoTarjeta) ...[
+          if (!movement.esImpuestoTarjeta) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.only(top: 10),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
                   AppIconButton(
                     icon: Icons.edit_outlined,
                     tone: AppIconButtonTone.edit,
@@ -184,9 +193,9 @@ class MovementCard extends StatelessWidget {
                     onPressed: onDelete,
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

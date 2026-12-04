@@ -10,6 +10,8 @@ class AppChip extends StatelessWidget {
   const AppChip({
     super.key,
     required this.label,
+    this.icon,
+    this.dotColor,
     this.active = false,
     this.tone = AppChipTone.neutral,
     this.compact = false,
@@ -17,6 +19,8 @@ class AppChip extends StatelessWidget {
   });
 
   final String label;
+  final IconData? icon;
+  final Color? dotColor;
   final bool active;
   final AppChipTone tone;
   final bool compact;
@@ -35,14 +39,37 @@ class AppChip extends StatelessWidget {
           padding: compact
               ? const EdgeInsets.symmetric(horizontal: 10, vertical: 5)
               : const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: compact ? 11 : 13,
-              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-              color: text,
-              height: 1.2,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dotColor != null) ...[
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              if (icon != null) ...[
+                Icon(icon, size: compact ? 13 : 15, color: text),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: compact ? 11 : 13,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    color: text,
+                    height: 1.2,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -81,6 +108,7 @@ class UserChip extends StatelessWidget {
     required this.colorHex,
     this.avatarUrl,
     this.active = false,
+    this.showName = true,
     this.onTap,
   });
 
@@ -88,23 +116,18 @@ class UserChip extends StatelessWidget {
   final String colorHex;
   final String? avatarUrl;
   final bool active;
+  final bool showName;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final baseColor = colorFromHex(colorHex);
-    final bg = Color.lerp(
-      AppColors.chipBg,
-      baseColor,
-      active ? 0.34 : 0.14,
-    )!;
-    final border = Color.lerp(
-      AppColors.bg,
-      baseColor,
-      active ? 0.82 : 0.45,
-    )!;
+    final bg = Color.lerp(AppColors.chipBg, baseColor, active ? 0.34 : 0.14)!;
+    final border = Color.lerp(AppColors.bg, baseColor, active ? 0.82 : 0.45)!;
     final avatarBg = Color.lerp(AppColors.bg, baseColor, 0.75)!;
-    final initial = nombre.trim().isEmpty ? '?' : nombre.trim()[0].toUpperCase();
+    final initial = nombre.trim().isEmpty
+        ? '?'
+        : nombre.trim()[0].toUpperCase();
 
     return Opacity(
       opacity: active ? 1 : 0.88,
@@ -115,17 +138,18 @@ class UserChip extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 11, 4),
+            padding: showName
+                ? const EdgeInsets.fromLTRB(4, 4, 11, 4)
+                : const EdgeInsets.all(4),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 CircleAvatar(
                   radius: 10,
                   backgroundColor: avatarBg,
-                  backgroundImage:
-                      (avatarUrl != null && avatarUrl!.isNotEmpty)
-                          ? NetworkImage(avatarUrl!)
-                          : null,
+                  backgroundImage: (avatarUrl != null && avatarUrl!.isNotEmpty)
+                      ? NetworkImage(avatarUrl!)
+                      : null,
                   child: (avatarUrl == null || avatarUrl!.isEmpty)
                       ? Text(
                           initial,
@@ -137,15 +161,17 @@ class UserChip extends StatelessWidget {
                         )
                       : null,
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  nombre,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    color: active ? Colors.white : AppColors.textSecondary,
+                if (showName) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    nombre,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: active ? Colors.white : AppColors.textSecondary,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

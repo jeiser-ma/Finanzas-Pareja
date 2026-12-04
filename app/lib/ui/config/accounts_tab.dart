@@ -35,7 +35,8 @@ class AccountsTab extends StatelessWidget {
           const EmptyStateCard(
             icon: Icons.account_balance_outlined,
             title: 'Sin cuentas',
-            message: 'Tocá el botón + para agregar tus cuentas bancarias, efectivo o tarjetas.',
+            message:
+                'Tocá el botón + para agregar tus cuentas bancarias, efectivo o tarjetas.',
           )
         else
           for (var i = 0; i < accounts.length; i++) ...[
@@ -68,10 +69,8 @@ class _AccountConfigCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPasivo = account.tipo == AccountType.pasivo;
-    final hasFooter =
-        account.cardNro.isNotEmpty ||
-        account.diaCierre != null ||
-        account.titularUids.isNotEmpty;
+    final hasFooterInfo =
+        account.cardNro.isNotEmpty || account.diaCierre != null;
 
     return Opacity(
       opacity: account.activa ? 1 : 0.65,
@@ -83,96 +82,102 @@ class _AccountConfigCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                for (final uid in account.titularUids)
+                  if (memberMap[uid] != null) ...[
+                    UserChip(
+                      nombre: memberMap[uid]!.nombre,
+                      colorHex: memberMap[uid]!.color,
+                      avatarUrl: memberMap[uid]!.avatar,
+                      active: true,
+                      showName: false,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(account.nombre, style: AppTextStyles.cardTitle),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          StatusPill(
-                            label: account.tipo.firestoreValue,
-                            tone: isPasivo
-                                ? StatusPillTone.expense
-                                : StatusPillTone.income,
-                          ),
-                          if (account.banco != null &&
-                              account.banco!.trim().isNotEmpty)
-                            StatusPill(
-                              label: account.banco!,
-                              tone: StatusPillTone.neutral,
-                            ),
-                          if (!account.activa)
-                            const StatusPill(
-                              label: 'Archivada',
-                              tone: StatusPillTone.neutral,
-                              uppercase: true,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                AppIconButton(
-                  icon: Icons.edit_outlined,
-                  tone: AppIconButtonTone.edit,
-                  tooltip: 'Editar cuenta',
-                  size: 36,
-                  iconSize: 18,
-                  onPressed: onEdit,
-                ),
-                const SizedBox(width: 6),
-                AppIconButton(
-                  icon: Icons.delete_outline_rounded,
-                  tone: AppIconButtonTone.danger,
-                  tooltip: 'Eliminar cuenta',
-                  size: 36,
-                  iconSize: 18,
-                  onPressed: onDelete,
+                  child: Text(account.nombre, style: AppTextStyles.cardTitle),
                 ),
               ],
             ),
-            if (hasFooter) ...[
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.only(top: 8),
-                decoration: const BoxDecoration(
-                  border: Border(top: BorderSide(color: AppColors.border)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                StatusPill(
+                  label: account.tipo.firestoreValue,
+                  tone: isPasivo
+                      ? StatusPillTone.expense
+                      : StatusPillTone.income,
                 ),
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (account.cardNro.isNotEmpty)
-                      Text(
-                        '•••• ${account.cardNro}',
-                        style: AppTextStyles.mono,
-                      ),
-                    if (account.diaCierre != null)
-                      Text(
-                        'Cierre día ${account.diaCierre}',
-                        style: AppTextStyles.caption,
-                      ),
-                    for (final uid in account.titularUids)
-                      if (memberMap[uid] != null)
-                        UserChip(
-                          nombre: memberMap[uid]!.nombre,
-                          colorHex: memberMap[uid]!.color,
-                          avatarUrl: memberMap[uid]!.avatar,
-                          active: true,
-                        ),
-                  ],
-                ),
+                if (account.banco != null && account.banco!.trim().isNotEmpty)
+                  StatusPill(
+                    label: account.banco!,
+                    tone: StatusPillTone.neutral,
+                  ),
+                if (!account.activa)
+                  const StatusPill(
+                    label: 'Archivada',
+                    tone: StatusPillTone.neutral,
+                    uppercase: true,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.only(top: 8),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: AppColors.border)),
               ),
-            ],
+              child: Row(
+                children: [
+                  Expanded(
+                    child: hasFooterInfo
+                        ? Wrap(
+                            spacing: 10,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (account.cardNro.isNotEmpty)
+                                Text(
+                                  '•••• ${account.cardNro}',
+                                  style: AppTextStyles.mono,
+                                ),
+                              if (account.diaCierre != null)
+                                Text(
+                                  'Cierre día ${account.diaCierre}',
+                                  style: AppTextStyles.caption,
+                                ),
+                            ],
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppIconButton(
+                        icon: Icons.edit_outlined,
+                        tone: AppIconButtonTone.edit,
+                        tooltip: 'Editar cuenta',
+                        size: 36,
+                        iconSize: 18,
+                        onPressed: onEdit,
+                      ),
+                      const SizedBox(width: 6),
+                      AppIconButton(
+                        icon: Icons.delete_outline_rounded,
+                        tone: AppIconButtonTone.danger,
+                        tooltip: 'Eliminar cuenta',
+                        size: 36,
+                        iconSize: 18,
+                        onPressed: onDelete,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -238,9 +243,7 @@ class _AccountFormDialogState extends State<_AccountFormDialog> {
       text: acc?.diaCierre?.toString() ?? '',
     );
     _tipo = acc?.tipo ?? AccountType.activo;
-    _titularUids = acc != null
-        ? {...acc.titularUids}
-        : {widget.currentUid};
+    _titularUids = acc != null ? {...acc.titularUids} : {widget.currentUid};
     _activa = acc?.activa ?? true;
   }
 
@@ -328,7 +331,7 @@ class _AccountFormDialogState extends State<_AccountFormDialog> {
                   children: [
                     Expanded(
                       child: AppChip(
-                        label: 'Activo (Débito / Efectivo)',
+                        label: 'Activo',
                         active: _tipo == AccountType.activo,
                         tone: AppChipTone.income,
                         onTap: _saving
@@ -339,7 +342,7 @@ class _AccountFormDialogState extends State<_AccountFormDialog> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: AppChip(
-                        label: 'Pasivo (Crédito)',
+                        label: 'Pasivo',
                         active: _tipo == AccountType.pasivo,
                         tone: AppChipTone.expense,
                         onTap: _saving
@@ -348,6 +351,13 @@ class _AccountFormDialogState extends State<_AccountFormDialog> {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _tipo == AccountType.activo
+                      ? 'Efectivo o tarjeta de débito'
+                      : 'Tarjeta de crédito',
+                  style: AppTextStyles.caption,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(

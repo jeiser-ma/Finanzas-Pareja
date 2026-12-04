@@ -38,7 +38,8 @@ class BudgetsTab extends StatelessWidget {
           const EmptyStateCard(
             icon: Icons.savings_outlined,
             title: 'Sin presupuestos',
-            message: 'Tocá el botón + para crear un presupuesto mensual o de proyecto.',
+            message:
+                'Tocá el botón + para crear un presupuesto mensual o de proyecto.',
           )
         else
           for (var i = 0; i < sorted.length; i++) ...[
@@ -89,7 +90,7 @@ class _BudgetConfigCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(budget.nombre, style: AppTextStyles.sectionTitle),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
@@ -113,48 +114,77 @@ class _BudgetConfigCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              AppIconButton(
-                icon: Icons.edit_outlined,
-                tone: AppIconButtonTone.edit,
-                tooltip: 'Editar presupuesto',
-                size: 36,
-                iconSize: 18,
-                onPressed: onEdit,
-              ),
-              const SizedBox(width: 6),
-              AppIconButton(
-                icon: Icons.delete_outline_rounded,
-                tone: AppIconButtonTone.danger,
-                tooltip: 'Eliminar presupuesto',
-                size: 36,
-                iconSize: 18,
-                onPressed: onDelete,
+              const SizedBox(width: 10),
+              Tooltip(
+                message: budget.activo
+                    ? 'Presupuesto activo (tocar para desactivar)'
+                    : 'Presupuesto inactivo (tocar para activar)',
+                child: Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: budget.activo
+                        ? AppColors.editBg
+                        : AppColors.cardSurface,
+                    border: Border.all(
+                      color: budget.activo
+                          ? AppColors.editBorder
+                          : AppColors.border,
+                    ),
+                  ),
+                  child: InkWell(
+                    onTap: onActivate,
+                    customBorder: const CircleBorder(),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Icon(
+                        budget.activo
+                            ? Icons.check_circle_rounded
+                            : Icons.check_circle_outline_rounded,
+                        size: 20,
+                        color: budget.activo
+                            ? AppColors.accentBlue
+                            : AppColors.muted,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
           if (budget.detalles.trim().isNotEmpty) ...[
             const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.only(top: 8),
-              decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: AppColors.border)),
-              ),
-              child: Text(budget.detalles, style: AppTextStyles.muted),
-            ),
+            Text(budget.detalles, style: AppTextStyles.muted),
           ],
-          if (!budget.activo) ...[
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: AppSecondaryButton(
-                label: 'Marcar como activo',
-                icon: Icons.check_circle_outline_rounded,
-                onPressed: onActivate,
-              ),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.only(top: 8),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: AppColors.border)),
             ),
-          ],
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                AppIconButton(
+                  icon: Icons.edit_outlined,
+                  tone: AppIconButtonTone.edit,
+                  tooltip: 'Editar presupuesto',
+                  size: 36,
+                  iconSize: 18,
+                  onPressed: onEdit,
+                ),
+                const SizedBox(width: 6),
+                AppIconButton(
+                  icon: Icons.delete_outline_rounded,
+                  tone: AppIconButtonTone.danger,
+                  tooltip: 'Eliminar presupuesto',
+                  size: 36,
+                  iconSize: 18,
+                  onPressed: onDelete,
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -169,18 +199,12 @@ Future<void> showBudgetFormDialog(
 }) {
   return showDialog<void>(
     context: context,
-    builder: (context) => _BudgetFormDialog(
-      onSave: onSave,
-      existing: existing,
-    ),
+    builder: (context) => _BudgetFormDialog(onSave: onSave, existing: existing),
   );
 }
 
 class _BudgetFormDialog extends StatefulWidget {
-  const _BudgetFormDialog({
-    required this.onSave,
-    this.existing,
-  });
+  const _BudgetFormDialog({required this.onSave, this.existing});
 
   final Future<void> Function(Budget budget) onSave;
   final Budget? existing;

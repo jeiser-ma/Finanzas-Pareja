@@ -139,9 +139,15 @@ class ConfigScreenState extends State<ConfigScreen> {
 
   Future<void> _activateBudget(String householdId, Budget budget) async {
     try {
-      await _budgetRepo.setActive(householdId, budget.id);
+      final newState = !budget.activo;
+      await _budgetRepo.setActivo(householdId, budget.id, newState);
       if (mounted) {
-        showAppToast(context, '"${budget.nombre}" quedó como presupuesto activo.');
+        showAppToast(
+          context,
+          newState
+              ? '"${budget.nombre}" quedó como presupuesto activo.'
+              : '"${budget.nombre}" fue desactivado.',
+        );
       }
     } catch (error) {
       if (mounted) showAppToast(context, describeError(error), isError: true);
@@ -188,7 +194,10 @@ class ConfigScreenState extends State<ConfigScreen> {
     );
   }
 
-  Widget _buildCatalogStream(String householdId, {required bool isSubcategory}) {
+  Widget _buildCatalogStream(
+    String householdId, {
+    required bool isSubcategory,
+  }) {
     return StreamBuilder<HouseholdConfig?>(
       stream: _configRepo.watch(householdId),
       builder: (context, snapshot) {

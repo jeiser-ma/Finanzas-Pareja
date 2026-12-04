@@ -39,25 +39,40 @@ class BudgetRepository {
 
   /// Deja un solo presupuesto activo. El resto pasa a `activo: false` en un batch.
   Future<void> setActive(String householdId, String budgetId) async {
+    return setActivo(householdId, budgetId, true);
+  }
+
+  Future<void> setActivo(
+    String householdId,
+    String budgetId,
+    bool activo,
+  ) async {
     final collection = _paths.budgets(householdId);
     final target = await collection.doc(budgetId).get();
     if (!target.exists) {
       throw DomainException('No encontramos ese presupuesto.');
     }
-    final active = await collection.where('activo', isEqualTo: true).get();
-    final batch = _paths.firestore.batch();
-    for (final doc in active.docs) {
-      if (doc.id == budgetId) continue;
-      batch.update(doc.reference, {
+    if (activo) {
+      final active = await collection.where('activo', isEqualTo: true).get();
+      final batch = _paths.firestore.batch();
+      for (final doc in active.docs) {
+        if (doc.id == budgetId) continue;
+        batch.update(doc.reference, {
+          'activo': false,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      batch.update(target.reference, {
+        'activo': true,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      await batch.commit();
+    } else {
+      await target.reference.update({
         'activo': false,
         'updatedAt': FieldValue.serverTimestamp(),
       });
     }
-    batch.update(target.reference, {
-      'activo': true,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-    await batch.commit();
   }
 
   Future<void> delete(String householdId, String budgetId) {

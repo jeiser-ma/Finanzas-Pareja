@@ -408,6 +408,12 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                       for (final tipo in MovementType.values) ...[
                         AppChip(
                           label: tipo.firestoreValue,
+                          icon: switch (tipo) {
+                            MovementType.ingreso => Icons.add,
+                            MovementType.gasto => Icons.remove,
+                            MovementType.transferencia => Icons.swap_horiz,
+                            MovementType.pagoTarjeta => Icons.credit_card,
+                          },
                           active: _tipo == tipo,
                           tone: switch (tipo) {
                             MovementType.ingreso => AppChipTone.income,
@@ -477,6 +483,9 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                         for (final acc in origins) ...[
                           AppChip(
                             label: acc.nombre,
+                            dotColor: acc.tipo == AccountType.activo
+                                ? AppColors.income
+                                : AppColors.expense,
                             active: _cuentaId == acc.id,
                             onTap: _saving
                                 ? null
@@ -514,6 +523,9 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                           for (final acc in dests) ...[
                             AppChip(
                               label: acc.nombre,
+                              dotColor: acc.tipo == AccountType.activo
+                                  ? AppColors.income
+                                  : AppColors.expense,
                               active: _cuentaDestinoId == acc.id,
                               onTap: _saving
                                   ? null
@@ -652,64 +664,95 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                 ),
                 if (_tipo == MovementType.pagoTarjeta) ...[
                   const SizedBox(height: 14),
-                  const Text('Fecha de cierre', style: AppTextStyles.muted),
-                  const SizedBox(height: 8),
-                  AppPanel(
-                    radius: 13,
-                    backgroundColor: AppColors.bg,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    onTap: _saving
-                        ? null
-                        : () async {
-                            await _pickDate(isCloseDate: true);
-                            _fetchCyclePreview();
-                          },
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _fechaCierre == null
-                              ? 'Elegir cierre'
-                              : formatDisplayDate(_fechaCierre!),
-                          style: AppTextStyles.body,
-                        ),
-                        const Icon(
-                          Icons.event_rounded,
-                          size: 18,
-                          color: AppColors.muted,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  if (_cyclePreview != null &&
-                      _cyclePreview!.cierreAnterior != null)
-                    AppPanel(
-                      radius: 13,
-                      backgroundColor: AppColors.bg,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Cierre anterior',
-                            style: AppTextStyles.muted,
-                          ),
-                          Text(
-                            formatDisplayDate(_cyclePreview!.cierreAnterior!),
-                            style: AppTextStyles.body.copyWith(
-                              fontWeight: FontWeight.w700,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Cierre anterior',
+                              style: AppTextStyles.muted,
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 8),
+                            AppPanel(
+                              radius: 13,
+                              backgroundColor: AppColors.bg,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    _cyclePreview?.cierreAnterior != null
+                                        ? formatDisplayDate(
+                                            _cyclePreview!.cierreAnterior!,
+                                          )
+                                        : '—',
+                                    style: AppTextStyles.body.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.event_rounded,
+                                    size: 18,
+                                    color: AppColors.muted,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Cierre actual',
+                              style: AppTextStyles.muted,
+                            ),
+                            const SizedBox(height: 8),
+                            AppPanel(
+                              radius: 13,
+                              backgroundColor: AppColors.bg,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                              onTap: _saving
+                                  ? null
+                                  : () async {
+                                      await _pickDate(isCloseDate: true);
+                                      _fetchCyclePreview();
+                                    },
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    _fechaCierre == null
+                                        ? 'Elegir cierre'
+                                        : formatDisplayDate(_fechaCierre!),
+                                    style: AppTextStyles.body,
+                                  ),
+                                  const Icon(
+                                    Icons.event_rounded,
+                                    size: 18,
+                                    color: AppColors.muted,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 14),
                   if (_loadingCyclePreview)
                     const Center(
@@ -721,50 +764,90 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                   else if (_cyclePreview != null)
                     AppPanel(
                       padding: const EdgeInsets.all(14),
-                      backgroundColor: AppColors.bgTranslucent,
+                      backgroundColor: AppColors.accentBlue.withValues(
+                        alpha: 0.07,
+                      ),
+                      borderColor: AppColors.accentBlue.withValues(alpha: 0.35),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
+                              const Icon(
+                                Icons.info_outline_rounded,
+                                size: 16,
+                                color: AppColors.accentBlue,
+                              ),
+                              const SizedBox(width: 6),
                               const Text(
-                                'Ciclo de tarjeta',
+                                'Resumen del ciclo',
                                 style: AppTextStyles.muted,
                               ),
-                              if (_cyclePreview!
-                                  .fuenteCierreAnterior
-                                  .isNotEmpty)
-                                StatusPill(
-                                  label:
-                                      _cyclePreview!.fuenteCierreAnterior ==
-                                          'pago'
-                                      ? 'Pago anterior'
-                                      : 'Día cierre',
-                                  tone: StatusPillTone.blue,
-                                ),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Desde: ${_cyclePreview!.cicloInicio != null ? formatDisplayDate(_cyclePreview!.cicloInicio!) : '—'} al ${formatDisplayDate(_cyclePreview!.fechaCierre)}',
-                            style: AppTextStyles.body.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              StatusPill(
+                                label: _cyclePreview!.cicloInicio != null
+                                    ? formatDisplayDate(
+                                        _cyclePreview!.cicloInicio!,
+                                      )
+                                    : '—',
+                                tone: StatusPillTone.blue,
+                              ),
+                              const Text('al', style: AppTextStyles.caption),
+                              StatusPill(
+                                label: formatDisplayDate(
+                                  _cyclePreview!.fechaCierre,
+                                ),
+                                tone: StatusPillTone.blue,
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                'Consumos: ${formatMoney(_cyclePreview!.consumosCiclo)}',
-                                style: AppTextStyles.caption,
+                              RichText(
+                                text: TextSpan(
+                                  style: AppTextStyles.caption,
+                                  children: [
+                                    const TextSpan(
+                                      text: 'Consumos: ',
+                                      style: TextStyle(color: AppColors.muted),
+                                    ),
+                                    TextSpan(
+                                      text:
+                                          '-${formatMoney(_cyclePreview!.consumosCiclo)}',
+                                      style: const TextStyle(
+                                        color: AppColors.expense,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              Text(
-                                'Impuesto est.: ${formatMoney(_cyclePreview!.impuestoEstimado)}',
-                                style: AppTextStyles.caption.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
+                              RichText(
+                                text: TextSpan(
+                                  style: AppTextStyles.caption,
+                                  children: [
+                                    const TextSpan(
+                                      text: 'Impuesto est.: ',
+                                      style: TextStyle(color: AppColors.muted),
+                                    ),
+                                    TextSpan(
+                                      text:
+                                          '-${formatMoney(_cyclePreview!.impuestoEstimado)}',
+                                      style: const TextStyle(
+                                        color: AppColors.expense,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
