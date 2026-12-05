@@ -15,6 +15,7 @@ class AppChip extends StatelessWidget {
     this.active = false,
     this.tone = AppChipTone.neutral,
     this.compact = false,
+    this.textColor,
     this.onTap,
   });
 
@@ -24,11 +25,13 @@ class AppChip extends StatelessWidget {
   final bool active;
   final AppChipTone tone;
   final bool compact;
+  final Color? textColor;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final (bg, border, text) = _colors();
+    final (bg, border, defaultText) = _colors();
+    final text = textColor ?? defaultText;
     return Material(
       color: bg,
       shape: StadiumBorder(side: BorderSide(color: border)),
@@ -41,6 +44,7 @@ class AppChip extends StatelessWidget {
               : const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (dotColor != null) ...[
                 Container(

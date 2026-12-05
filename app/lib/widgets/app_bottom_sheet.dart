@@ -8,6 +8,7 @@ Future<T?> showAppBottomSheet<T>({
   required String title,
   required Widget child,
   bool isScrollControlled = true,
+  bool showCloseButton = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -20,16 +21,26 @@ Future<T?> showAppBottomSheet<T>({
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: AppBottomSheet(title: title, child: child),
+      child: AppBottomSheet(
+        title: title,
+        child: child,
+        showCloseButton: showCloseButton,
+      ),
     ),
   );
 }
 
 class AppBottomSheet extends StatelessWidget {
-  const AppBottomSheet({super.key, required this.title, required this.child});
+  const AppBottomSheet({
+    super.key,
+    required this.title,
+    required this.child,
+    this.showCloseButton = false,
+  });
 
   final String title;
   final Widget child;
+  final bool showCloseButton;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +62,18 @@ class AppBottomSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Text(title, style: AppTextStyles.headerTitle),
+            Row(
+              children: [
+                Expanded(child: Text(title, style: AppTextStyles.headerTitle)),
+                if (showCloseButton)
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                    tooltip: 'Cerrar',
+                    color: AppColors.muted,
+                  ),
+              ],
+            ),
             const SizedBox(height: 12),
             const Divider(height: 1, color: AppColors.border),
             const SizedBox(height: 16),

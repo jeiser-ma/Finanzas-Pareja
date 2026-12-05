@@ -77,44 +77,54 @@ class _HomeScreenState extends State<HomeScreen> {
             bottom: 16,
             child: SafeArea(
               top: false,
-              child: Material(
-                color: AppColors.cardSurface,
-                elevation: 12,
-                shadowColor: Colors.black.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(100),
-                clipBehavior: Clip.antiAlias,
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(100),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  padding: const EdgeInsets.all(8),
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < _navItems.length; i++)
-                        Expanded(
-                          child: AppNavButton(
-                            item: _navItems[i],
-                            active: i == _tabIndex,
-                            onTap: () => setState(() => _tabIndex = i),
-                          ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Material(
+                      color: AppColors.cardSurface,
+                      elevation: 12,
+                      shadowColor: Colors.black.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(100),
+                      clipBehavior: Clip.antiAlias,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(100),
+                          border: Border.all(color: AppColors.border),
                         ),
-                      const SizedBox(width: 8),
-                      AppFab(
-                        tooltip: _tabIndex == 2
-                            ? 'Nuevo elemento'
-                            : 'Cargar movimiento',
-                        onPressed: () {
-                          if (_tabIndex == 2) {
-                            _configKey.currentState?.triggerAdd();
-                            return;
-                          }
-                          _movementsKey.currentState?.openForm();
-                        },
+                        padding: const EdgeInsets.all(8),
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < _navItems.length; i++)
+                              Expanded(
+                                child: AppNavButton(
+                                  item: _navItems[i],
+                                  active: i == _tabIndex,
+                                  onTap: () => setState(() => _tabIndex = i),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  SizedBox.square(
+                    dimension:
+                        74, // Ajusta este valor (ej. 60, 64, 68) según qué tan grande lo quieras
+                    child: AppFab(
+                      tooltip: _tabIndex == 2
+                          ? 'Nuevo elemento'
+                          : 'Cargar movimiento',
+                      onPressed: () {
+                        if (_tabIndex == 2) {
+                          _configKey.currentState?.triggerAdd();
+                          return;
+                        }
+                        _movementsKey.currentState?.openForm();
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

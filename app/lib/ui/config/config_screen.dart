@@ -4,15 +4,18 @@ import '../../models/account.dart';
 import '../../models/budget.dart';
 import '../../models/household.dart';
 import '../../models/household_config.dart';
+import '../../models/mail_rule.dart';
 import '../../repositories/account_repository.dart';
 import '../../repositories/budget_repository.dart';
 import '../../repositories/household_config_repository.dart';
+import '../../repositories/mail_rule_repository.dart';
 import '../../services/error_message.dart';
 import '../../session/session_scope.dart';
 import '../../theme/app_text_styles.dart';
 import '../../widgets/widgets.dart';
 import 'accounts_tab.dart';
 import 'budgets_tab.dart';
+import 'mail_rules_tab.dart';
 import 'simple_catalog_tab.dart';
 
 class ConfigScreen extends StatefulWidget {
@@ -28,12 +31,15 @@ class ConfigScreenState extends State<ConfigScreen> {
     'Subcategorías',
     'Cuentas',
     'Presupuestos',
+    'Reglas Mail',
   ];
 
   final _configRepo = HouseholdConfigRepository();
   final _accountRepo = AccountRepository();
   final _budgetRepo = BudgetRepository();
+  final _mailRuleRepo = MailRuleRepository();
   final _catalogFocusNode = FocusNode();
+  final _mailRulesKey = GlobalKey<MailRulesTabState>();
 
   int _tabIndex = 0;
 
@@ -58,6 +64,8 @@ class ConfigScreenState extends State<ConfigScreen> {
         _openAccountDialog(household, uid);
       case 3:
         _openBudgetDialog(household.id);
+      case 4:
+        _mailRulesKey.currentState?.openCreateModal();
     }
   }
 
@@ -188,7 +196,8 @@ class ConfigScreenState extends State<ConfigScreen> {
           0 => _buildCatalogStream(household.id, isSubcategory: false),
           1 => _buildCatalogStream(household.id, isSubcategory: true),
           2 => _buildAccountsStream(household, uid),
-          _ => _buildBudgetsStream(household.id),
+          3 => _buildBudgetsStream(household.id),
+          _ => _buildMailRulesStream(household, uid),
         },
       ],
     );
@@ -292,6 +301,42 @@ class ConfigScreenState extends State<ConfigScreen> {
           onEdit: (budget) => _openBudgetDialog(householdId, existing: budget),
           onDelete: (budget) => _deleteBudget(householdId, budget),
           onToggleActive: (budget) => _activateBudget(householdId, budget),
+        );
+      },
+    );
+  }
+
+  Widget _buildMailRulesStream(Household household, String uid) {
+    return StreamBuilder<List<Account>>(
+      stream: _accountRepo.watch(household.id),
+      builder: (context, accountSnapshot) {
+        final accounts = accountSnapshot.data ?? const [];
+        return StreamBuilder<List<MailRule>>(
+          stream: _mailRuleRepo.watch(household.id),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return EmptyStateCard(
+                title: 'Error al cargar reglas',
+                message: describeError(snapshot.error!),
+              );
+            }
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: CircularProgressIndicator(),
+                ),
+              );
+            }
+            return MailRulesTab(
+              key: _mailRulesKey,
+              householdId: household.id,
+              currentUid: uid,
+              rules: snapshot.data ?? const [],
+              accounts: accounts,
+            );
+          },
         );
       },
     );
