@@ -67,6 +67,9 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
 
   bool get _isEdit => widget.existing != null && !widget.isClone;
 
+  bool get _isInstallmentEdit =>
+      _isEdit && (widget.existing?.cuotaTotal ?? 1) > 1;
+
   bool get _needsDestination =>
       _tipo == MovementType.transferencia || _tipo == MovementType.pagoTarjeta;
 
@@ -107,7 +110,14 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
     );
     _amountCtrl.addListener(_onCardPaymentParamChanged);
     _conceptoCtrl = TextEditingController(text: src?.concepto ?? '');
-    _detallesCtrl = TextEditingController(text: src?.detalles ?? '');
+    final initialDetalles = (src != null && widget.isClone)
+        ? (src.detalles.isNotEmpty ? 'CLONE - ${src.detalles}' : 'CLONE')
+        : (src?.detalles ?? '');
+    _detallesCtrl = TextEditingController(
+      text: initialDetalles.length > 500
+          ? initialDetalles.substring(0, 500)
+          : initialDetalles,
+    );
 
     _tipo = src?.tipo ?? MovementType.gasto;
     _usuarioUids = src != null && src.usuarioUids.isNotEmpty
@@ -250,7 +260,9 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
 
   Future<void> _submit() async {
     if (_saving) return;
-    final monto = parseMoneyInput(_amountCtrl.text);
+    final monto = _isInstallmentEdit
+        ? widget.existing!.monto
+        : parseMoneyInput(_amountCtrl.text);
     if (monto == null || monto <= 0) {
       showAppToast(context, 'Ingresá un monto mayor a cero.', isError: true);
       return;
@@ -374,7 +386,7 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                       Expanded(
                         child: TextField(
                           controller: _amountCtrl,
-                          enabled: !_saving,
+                          enabled: !_saving && !_isInstallmentEdit,
                           autofocus: !_isEdit && !widget.isClone,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
@@ -398,6 +410,13 @@ class _MovementFormScreenState extends State<MovementFormScreen> {
                     ],
                   ),
                 ),
+                if (_isInstallmentEdit) ...[
+                  const SizedBox(height: 6),
+                  const Text(
+                    'No se puede modificar el monto de un movimiento fraccionado en cuotas.',
+                    style: AppTextStyles.caption,
+                  ),
+                ],
                 const SizedBox(height: 18),
                 const Text('Tipo de movimiento', style: AppTextStyles.muted),
                 const SizedBox(height: 8),

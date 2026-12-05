@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
-import 'app_buttons.dart';
+import 'app_bottom_sheet.dart';
 
 /// Fila horizontal de tabs estilo `.tab` / `.tab.active`.
 class AppTabBar extends StatelessWidget {
@@ -108,10 +108,16 @@ class QuickAddPill extends StatelessWidget {
               maxLength: 60,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => onSubmit(),
-              style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 14,
+              ),
               decoration: InputDecoration(
                 hintText: hintText,
-                hintStyle: const TextStyle(color: AppColors.muted, fontSize: 14),
+                hintStyle: const TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 14,
+                ),
                 counterText: '',
                 filled: false,
                 border: InputBorder.none,
@@ -142,7 +148,11 @@ class QuickAddPill extends StatelessWidget {
                             color: Colors.white,
                           ),
                         )
-                      : const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+                      : const Icon(
+                          Icons.add_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                 ),
               ),
             ),
@@ -180,28 +190,28 @@ class SectionCountHeader extends StatelessWidget {
   }
 }
 
-/// Diálogo reutilizable para confirmar eliminaciones.
-Future<bool> showConfirmDeleteDialog(
+/// Bottom sheet reutilizable para confirmar eliminaciones.
+Future<bool> showConfirmDeleteSheet(
   BuildContext context, {
   required String title,
   required String message,
   String confirmLabel = 'Eliminar',
 }) async {
-  final result = await showDialog<bool>(
+  final result = await showAppBottomSheet<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title, style: AppTextStyles.sectionTitle),
-      content: Text(message, style: AppTextStyles.muted),
-      actions: [
-        AppSecondaryButton(
-          label: 'Cancelar',
-          onPressed: () => Navigator.of(context).pop(false),
-        ),
+    title: title,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(message, style: AppTextStyles.muted),
+        const SizedBox(height: 24),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.dangerBg,
             foregroundColor: AppColors.expense,
             side: const BorderSide(color: AppColors.dangerBorder),
+            shape: const StadiumBorder(),
+            padding: const EdgeInsets.symmetric(vertical: 14),
           ),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(confirmLabel),
@@ -211,3 +221,16 @@ Future<bool> showConfirmDeleteDialog(
   );
   return result == true;
 }
+
+@Deprecated('Use showConfirmDeleteSheet instead')
+Future<bool> showConfirmDeleteDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String confirmLabel = 'Eliminar',
+}) => showConfirmDeleteSheet(
+  context,
+  title: title,
+  message: message,
+  confirmLabel: confirmLabel,
+);

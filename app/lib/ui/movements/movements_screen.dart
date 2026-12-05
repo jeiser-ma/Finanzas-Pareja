@@ -13,6 +13,8 @@ import '../../repositories/movement_repository.dart';
 import '../../services/error_message.dart';
 import '../../session/session_scope.dart';
 import '../../widgets/widgets.dart';
+import '../../services/card_payment_service.dart';
+import 'card_cycle_modal.dart';
 import 'installment_modal.dart';
 import 'movement_card.dart';
 import 'movement_filters.dart';
@@ -69,10 +71,26 @@ class MovementsScreenState extends State<MovementsScreen> {
   }
 
   Future<void> _deleteMovement(String householdId, Movement movement) async {
-    final confirmed = await showConfirmDeleteDialog(
+    bool inClosedCycle = false;
+    if (movement.tipo == MovementType.gasto && !movement.esImpuestoTarjeta) {
+      try {
+        inClosedCycle = await CardPaymentService().isExpenseInClosedCycle(
+          householdId,
+          movement,
+        );
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+
+    final message = inClosedCycle
+        ? 'Este gasto está asociado al ciclo de un pago de tarjeta ya registrado. Al eliminarlo, se actualizará el monto del pago de tarjeta correspondiente para evitar desfasajes.\n\n¿Querés eliminar este movimiento de forma permanente?'
+        : '¿Querés eliminar este movimiento de forma permanente?';
+
+    final confirmed = await showConfirmDeleteSheet(
       context,
       title: 'Eliminar movimiento',
-      message: '¿Querés eliminar este movimiento de forma permanente?',
+      message: message,
     );
     if (!confirmed || !mounted) return;
     try {
@@ -194,6 +212,14 @@ class MovementsScreenState extends State<MovementsScreen> {
                                   ? () => _splitInstallments(
                                       household.id,
                                       filtered[i],
+                                    )
+                                  : null,
+                              onViewCycle:
+                                  filtered[i].tipo == MovementType.pagoTarjeta
+                                  ? () => showCardCycleModal(
+                                      context,
+                                      householdId: household.id,
+                                      pagoTarjetaId: filtered[i].id,
                                     )
                                   : null,
                             ),

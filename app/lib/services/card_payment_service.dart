@@ -26,6 +26,28 @@ class CyclePreview {
   final String fuenteCierreAnterior; // 'pago' | 'sugerido' | ''
 }
 
+class CycleDetails {
+  const CycleDetails({
+    required this.pagoTarjeta,
+    required this.tarjetaNombre,
+    required this.cicloInicio,
+    required this.fechaCierre,
+    required this.montoPagado,
+    required this.totalConsumos,
+    required this.impuesto,
+    required this.consumos,
+  });
+
+  final Movement pagoTarjeta;
+  final String? tarjetaNombre;
+  final String? cicloInicio;
+  final String? fechaCierre;
+  final double montoPagado;
+  final double totalConsumos;
+  final double impuesto;
+  final List<Movement> consumos;
+}
+
 class CardPaymentService {
   CardPaymentService({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance,
@@ -486,45 +508,195 @@ class CardPaymentService {
     }
   }
 
+  Future<Movement?> findCoveringPagoTarjeta(
+    String householdId,
+    String cardAccountId,
+    String dateIso,
+  ) async {
+    try {
+      final snapshot = await _firestore
+          .collection('households')
+          .doc(householdId)
+          .collection('movements')
+          .where('cuentaDestinoId', isEqualTo: cardAccountId)
+          .where('tipo', isEqualTo: MovementType.pagoTarjeta.firestoreValue)
+          .get();
+
+      for (final doc in snapshot.docs) {
+        final pago = Movement.fromDoc(doc);
+        final closeKey = pago.fechaCierre ?? pago.fecha;
+        if (closeKey.isEmpty) continue;
+
+        final prevClose = await findPreviousClose(
+          householdId,
+          cardAccountId,
+          closeKey,
+          excludeId: pago.id,
+        );
+
+        if (dateIso.compareTo(closeKey) <= 0) {
+          if (prevClose == null ||
+              prevClose.isEmpty ||
+              dateIso.compareTo(prevClose) > 0) {
+            return pago;
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('findCoveringPagoTarjeta error: $e');
+    }
+    return null;
+  }
+
+  /// Verifica si un gasto pertenece al ciclo de un pago de tarjeta ya realizado/cerrado.
+  Future<bool> isExpenseInClosedCycle(
+    String householdId,
+    Movement movement,
+  ) async {
+    if (movement.tipo != MovementType.gasto || movement.esImpuestoTarjeta) {
+      return false;
+    }
+    final account = await _accountRepo.getById(householdId, movement.cuentaId);
+    if (account == null || account.tipo != AccountType.pasivo) return false;
+
+    final pago = await findCoveringPagoTarjeta(
+      householdId,
+      movement.cuentaId,
+      movement.fecha,
+    );
+    return pago != null;
+  }
+
   /// Recalcula el pago de tarjeta cuyo ciclo cubre la fecha de un gasto/movimiento.
   Future<void> syncCardPaymentForExpense(
     String householdId,
     String cardAccountId,
-    String expenseDateIso,
-  ) async {
+    String expenseDateIso, {
+    double? deletedAmount,
+  }) async {
     // Validar que cardAccountId sea realmente una tarjeta (tipo pasivo)
     final account = await _accountRepo.getById(householdId, cardAccountId);
     if (account == null || account.tipo != AccountType.pasivo) {
       return;
     }
 
+    final pago = await findCoveringPagoTarjeta(
+      householdId,
+      cardAccountId,
+      expenseDateIso,
+    );
+
+    if (pago != null &&
+        pago.fechaCierre != null &&
+        pago.cuentaDestinoId != null) {
+      await syncTaxChild(
+        householdId,
+        pago.id,
+        cardAccountId: pago.cuentaDestinoId!,
+        closeKey: pago.fechaCierre!,
+        pagoMonto: pago.monto,
+        pagoFecha: pago.fecha,
+        pagoUsuarioUid: pago.usuarioUids.isNotEmpty
+            ? pago.usuarioUids.first
+            : '',
+      );
+    }
+  }
+
+  /// Devuelve los detalles completos del ciclo de un pago de tarjeta (pagado, consumos, impuestos y lista de gastos).
+  Future<CycleDetails?> getCycleDetails(
+    String householdId,
+    String pagoTarjetaId,
+  ) async {
+    final pago = await _movementRepo.getById(householdId, pagoTarjetaId);
+    if (pago == null || pago.tipo != MovementType.pagoTarjeta) return null;
+
+    final cardAccountId = pago.cuentaDestinoId;
+    if (cardAccountId == null || cardAccountId.isEmpty) return null;
+
+    final account = await _accountRepo.getById(householdId, cardAccountId);
+    final tarjetaNombre = account?.nombre;
+
+    final closeKey = pago.fechaCierre;
+    final effectiveClose = (closeKey != null && closeKey.isNotEmpty)
+        ? closeKey
+        : pago.fecha;
+
+    final prevClose = await findPreviousClose(
+      householdId,
+      cardAccountId,
+      effectiveClose,
+      excludeId: pagoTarjetaId,
+    );
+
+    String? effectivePrevClose = prevClose;
+    if ((effectivePrevClose == null || effectivePrevClose.isEmpty) &&
+        account?.diaCierre != null &&
+        account!.diaCierre! > 0) {
+      final dtClose = parseIsoDate(effectiveClose) ?? DateTime.now();
+      int y = dtClose.year;
+      int m = dtClose.month - 1;
+      if (m == 0) {
+        m = 12;
+        y--;
+      }
+      int lastDay = DateTime(y, m + 1, 0).day;
+      int d = account.diaCierre! > lastDay ? lastDay : account.diaCierre!;
+      effectivePrevClose = toIsoDate(DateTime(y, m, d));
+    }
+
+    String? cicloInicio;
+    if (effectivePrevClose != null && effectivePrevClose.isNotEmpty) {
+      final dt = parseIsoDate(effectivePrevClose);
+      if (dt != null) {
+        cicloInicio = toIsoDate(dt.add(const Duration(days: 1)));
+      }
+    }
+
     final snapshot = await _firestore
         .collection('households')
         .doc(householdId)
         .collection('movements')
-        .where('cuentaDestinoId', isEqualTo: cardAccountId)
-        .where('tipo', isEqualTo: MovementType.pagoTarjeta.firestoreValue)
-        .where('fechaCierre', isGreaterThanOrEqualTo: expenseDateIso)
-        .orderBy('fechaCierre')
-        .limit(1)
+        .where('cuentaId', isEqualTo: cardAccountId)
+        .where('tipo', isEqualTo: MovementType.gasto.firestoreValue)
         .get();
 
-    if (snapshot.docs.isNotEmpty) {
-      final doc = snapshot.docs.first;
-      final pago = Movement.fromDoc(doc);
-      if (pago.fechaCierre != null && pago.cuentaDestinoId != null) {
-        await syncTaxChild(
-          householdId,
-          pago.id,
-          cardAccountId: pago.cuentaDestinoId!,
-          closeKey: pago.fechaCierre!,
-          pagoMonto: pago.monto,
-          pagoFecha: pago.fecha,
-          pagoUsuarioUid: pago.usuarioUids.isNotEmpty
-              ? pago.usuarioUids.first
-              : '',
-        );
+    final List<Movement> consumos = [];
+    double totalConsumos = 0;
+
+    for (final doc in snapshot.docs) {
+      final m = Movement.fromDoc(doc);
+      if (m.id == pagoTarjetaId) continue;
+      if (m.esImpuestoTarjeta) continue;
+      final fecha = m.fecha;
+      if (fecha.isEmpty) continue;
+      if (effectivePrevClose != null &&
+          effectivePrevClose.isNotEmpty &&
+          fecha.compareTo(effectivePrevClose) <= 0) {
+        continue;
       }
+      if (fecha.compareTo(effectiveClose) > 0) {
+        continue;
+      }
+      consumos.add(m);
+      totalConsumos += m.monto;
     }
+
+    consumos.sort((a, b) => b.fecha.compareTo(a.fecha));
+
+    final impuesto = pago.monto > totalConsumos
+        ? pago.monto - totalConsumos
+        : 0.0;
+
+    return CycleDetails(
+      pagoTarjeta: pago,
+      tarjetaNombre: tarjetaNombre,
+      cicloInicio: cicloInicio,
+      fechaCierre: effectiveClose,
+      montoPagado: pago.monto,
+      totalConsumos: totalConsumos,
+      impuesto: impuesto,
+      consumos: consumos,
+    );
   }
 }

@@ -85,7 +85,7 @@ class ConfigScreenState extends State<ConfigScreen> {
   }
 
   Future<void> _deleteAccount(String householdId, Account account) async {
-    final confirmed = await showConfirmDeleteDialog(
+    final confirmed = await showConfirmDeleteSheet(
       context,
       title: 'Eliminar cuenta',
       message:
@@ -123,7 +123,7 @@ class ConfigScreenState extends State<ConfigScreen> {
   }
 
   Future<void> _deleteBudget(String householdId, Budget budget) async {
-    final confirmed = await showConfirmDeleteDialog(
+    final confirmed = await showConfirmDeleteSheet(
       context,
       title: 'Eliminar presupuesto',
       message: '¿Querés eliminar "${budget.nombre}"?',

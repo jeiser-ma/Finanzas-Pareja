@@ -276,32 +276,52 @@ class MovementRepository {
 
   Future<void> delete(String householdId, String movementId) async {
     final mov = await getById(householdId, movementId);
+    List<Movement> movementsToDelete = [];
     if (mov != null) {
-      if (mov.impuestoHijoId != null && mov.impuestoHijoId!.isNotEmpty) {
+      if (mov.grupoCuotasId != null && mov.grupoCuotasId!.isNotEmpty) {
         try {
-          await _collection(householdId).doc(mov.impuestoHijoId).delete();
+          final groupSnapshot = await _collection(
+            householdId,
+          ).where('grupoCuotasId', isEqualTo: mov.grupoCuotasId).get();
+          movementsToDelete = groupSnapshot.docs.map(Movement.fromDoc).toList();
         } catch (e) {
           if (kDebugMode) {
-            debugPrint('Error deleting impuesto hijo: $e');
+            debugPrint('Error fetching installment group for deletion: $e');
           }
+          movementsToDelete = [mov];
         }
+      } else {
+        movementsToDelete = [mov];
       }
+    } else {
+      movementsToDelete = [];
     }
 
-    await _collection(householdId).doc(movementId).delete();
+    final batch = _paths.firestore.batch();
+    for (final m in movementsToDelete) {
+      if (m.impuestoHijoId != null && m.impuestoHijoId!.isNotEmpty) {
+        batch.delete(_collection(householdId).doc(m.impuestoHijoId));
+      }
+      batch.delete(_collection(householdId).doc(m.id));
+    }
 
-    if (mov != null) {
-      if (mov.tipo == MovementType.pagoTarjeta &&
-          mov.cuentaDestinoId != null &&
-          mov.fechaCierre != null) {
+    if (movementsToDelete.isEmpty) {
+      batch.delete(_collection(householdId).doc(movementId));
+    }
+
+    await batch.commit();
+
+    for (final m in movementsToDelete) {
+      if (m.tipo == MovementType.pagoTarjeta &&
+          m.cuentaDestinoId != null &&
+          m.fechaCierre != null) {
         try {
-          // Recalcular el siguiente pago de tarjeta en cascada (el que cierra después del eliminado).
           await CardPaymentService(
             firestore: _paths.firestore,
           ).recalculateNextCardPaymentCascading(
             householdId,
-            mov.cuentaDestinoId!,
-            mov.fechaCierre!,
+            m.cuentaDestinoId!,
+            m.fechaCierre!,
           );
         } catch (e) {
           if (kDebugMode) {
@@ -310,11 +330,16 @@ class MovementRepository {
             );
           }
         }
-      } else if (mov.tipo == MovementType.gasto && !mov.esImpuestoTarjeta) {
+      } else if (m.tipo == MovementType.gasto && !m.esImpuestoTarjeta) {
         try {
           await CardPaymentService(
             firestore: _paths.firestore,
-          ).syncCardPaymentForExpense(householdId, mov.cuentaId, mov.fecha);
+          ).syncCardPaymentForExpense(
+            householdId,
+            m.cuentaId,
+            m.fecha,
+            deletedAmount: m.monto,
+          );
         } catch (e) {
           if (kDebugMode) {
             debugPrint('Error syncCardPaymentForExpense in delete: $e');

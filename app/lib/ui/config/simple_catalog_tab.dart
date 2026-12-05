@@ -68,7 +68,7 @@ class _SimpleCatalogTabState extends State<SimpleCatalogTab> {
   }
 
   Future<void> _handleRemove(String item) async {
-    final confirmed = await showConfirmDeleteDialog(
+    final confirmed = await showConfirmDeleteSheet(
       context,
       title: 'Eliminar ${widget.singularLabel.toLowerCase()}',
       message:
@@ -108,7 +108,8 @@ class _SimpleCatalogTabState extends State<SimpleCatalogTab> {
         if (sorted.isEmpty)
           EmptyStateCard(
             title: 'Lista vacía',
-            message: 'Escribí arriba y tocá + para agregar una ${widget.singularLabel.toLowerCase()}.',
+            message:
+                'Escribí arriba y tocá + para agregar una ${widget.singularLabel.toLowerCase()}.',
           )
         else
           for (var i = 0; i < sorted.length; i++) ...[

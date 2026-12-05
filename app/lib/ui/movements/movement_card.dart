@@ -23,6 +23,7 @@ class MovementCard extends StatelessWidget {
     required this.onClone,
     required this.onDelete,
     this.onSplit,
+    this.onViewCycle,
   });
 
   final Movement movement;
@@ -33,6 +34,7 @@ class MovementCard extends StatelessWidget {
   final VoidCallback onClone;
   final VoidCallback onDelete;
   final VoidCallback? onSplit;
+  final VoidCallback? onViewCycle;
 
   @override
   Widget build(BuildContext context) {
@@ -167,6 +169,18 @@ class MovementCard extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  if (movement.tipo == MovementType.pagoTarjeta &&
+                      onViewCycle != null) ...[
+                    AppIconButton(
+                      icon: Icons.receipt_long_rounded,
+                      tone: AppIconButtonTone.edit,
+                      tooltip: 'Ver consumos del ciclo',
+                      size: 36,
+                      iconSize: 18,
+                      onPressed: onViewCycle,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   if (movement.tipo == MovementType.gasto &&
                       movement.cuotaTotal <= 1 &&
                       !movement.esImpuestoTarjeta &&
@@ -189,15 +203,18 @@ class MovementCard extends StatelessWidget {
                     iconSize: 18,
                     onPressed: onEdit,
                   ),
-                  const SizedBox(width: 6),
-                  AppIconButton(
-                    icon: Icons.copy_rounded,
-                    tone: AppIconButtonTone.clone,
-                    tooltip: 'Clonar',
-                    size: 36,
-                    iconSize: 18,
-                    onPressed: onClone,
-                  ),
+                  if (movement.tipo != MovementType.pagoTarjeta &&
+                      movement.cuotaTotal <= 1) ...[
+                    const SizedBox(width: 6),
+                    AppIconButton(
+                      icon: Icons.copy_rounded,
+                      tone: AppIconButtonTone.clone,
+                      tooltip: 'Clonar',
+                      size: 36,
+                      iconSize: 18,
+                      onPressed: onClone,
+                    ),
+                  ],
                   const SizedBox(width: 6),
                   AppIconButton(
                     icon: Icons.delete_outline_rounded,

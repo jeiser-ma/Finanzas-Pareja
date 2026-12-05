@@ -184,7 +184,7 @@ class _AccountConfigCard extends StatelessWidget {
   }
 }
 
-/// Diálogo modal para crear o editar una cuenta.
+/// Bottom sheet modal para crear o editar una cuenta.
 Future<void> showAccountFormDialog(
   BuildContext context, {
   required List<HouseholdMember> members,
@@ -192,9 +192,11 @@ Future<void> showAccountFormDialog(
   required Future<void> Function(Account account) onSave,
   Account? existing,
 }) {
-  return showDialog<void>(
+  final isEdit = existing != null;
+  return showAppBottomSheet(
     context: context,
-    builder: (context) => _AccountFormDialog(
+    title: isEdit ? 'Editar cuenta' : 'Nueva cuenta',
+    child: _AccountFormBottomSheet(
       members: members,
       currentUid: currentUid,
       onSave: onSave,
@@ -203,8 +205,8 @@ Future<void> showAccountFormDialog(
   );
 }
 
-class _AccountFormDialog extends StatefulWidget {
-  const _AccountFormDialog({
+class _AccountFormBottomSheet extends StatefulWidget {
+  const _AccountFormBottomSheet({
     required this.members,
     required this.currentUid,
     required this.onSave,
@@ -217,10 +219,11 @@ class _AccountFormDialog extends StatefulWidget {
   final Account? existing;
 
   @override
-  State<_AccountFormDialog> createState() => _AccountFormDialogState();
+  State<_AccountFormBottomSheet> createState() =>
+      _AccountFormBottomSheetState();
 }
 
-class _AccountFormDialogState extends State<_AccountFormDialog> {
+class _AccountFormBottomSheetState extends State<_AccountFormBottomSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nombreCtrl;
   late final TextEditingController _bancoCtrl;
@@ -291,223 +294,197 @@ class _AccountFormDialogState extends State<_AccountFormDialog> {
     final isEdit = widget.existing != null;
     final isPasivo = _tipo == AccountType.pasivo;
 
-    return AlertDialog(
-      title: Text(
-        isEdit ? 'Editar cuenta' : 'Nueva cuenta',
-        style: AppTextStyles.headerTitle,
-      ),
-      content: SingleChildScrollView(
-        child: SizedBox(
-          width: 360,
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextFormField(
-                  controller: _nombreCtrl,
+    return Form(
+      key: _formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextFormField(
+            controller: _nombreCtrl,
+            enabled: !_saving,
+            maxLength: 80,
+            decoration: const InputDecoration(
+              labelText: 'Nombre',
+              hintText: 'Ej. BROU Débito, OCA, Efectivo',
+              counterText: '',
+            ),
+            validator: (value) {
+              final trimmed = value?.trim() ?? '';
+              if (trimmed.isEmpty) return 'Escribí un nombre.';
+              if (trimmed.toLowerCase() == 'ninguna') {
+                return 'No puede llamarse Ninguna.';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 12),
+          const Text('Tipo de cuenta', style: AppTextStyles.caption),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: AppChip(
+                  label: 'Activo',
+                  active: _tipo == AccountType.activo,
+                  tone: AppChipTone.income,
+                  onTap: _saving
+                      ? null
+                      : () => setState(() => _tipo = AccountType.activo),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AppChip(
+                  label: 'Pasivo',
+                  active: _tipo == AccountType.pasivo,
+                  tone: AppChipTone.expense,
+                  onTap: _saving
+                      ? null
+                      : () => setState(() => _tipo = AccountType.pasivo),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _tipo == AccountType.activo
+                ? 'Efectivo o tarjeta de débito'
+                : 'Tarjeta de crédito',
+            style: AppTextStyles.caption,
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: _bancoCtrl,
+            enabled: !_saving,
+            maxLength: 80,
+            decoration: const InputDecoration(
+              labelText: 'Banco / Institución (opcional)',
+              hintText: 'Ej. BROU, OCA, Santander',
+              counterText: '',
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _cardNroCtrl,
                   enabled: !_saving,
-                  maxLength: 80,
+                  maxLength: 4,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: const InputDecoration(
-                    labelText: 'Nombre',
-                    hintText: 'Ej. BROU Débito, OCA, Efectivo',
+                    labelText: 'Últimos 4 dígitos',
+                    hintText: 'Ej. 9004',
                     counterText: '',
                   ),
                   validator: (value) {
                     final trimmed = value?.trim() ?? '';
-                    if (trimmed.isEmpty) return 'Escribí un nombre.';
-                    if (trimmed.toLowerCase() == 'ninguna') {
-                      return 'No puede llamarse Ninguna.';
+                    if (trimmed.isNotEmpty && trimmed.length != 4) {
+                      return 'Deben ser 4 dígitos.';
                     }
                     return null;
                   },
                 ),
-                const SizedBox(height: 12),
-                const Text('Tipo de cuenta', style: AppTextStyles.caption),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppChip(
-                        label: 'Activo',
-                        active: _tipo == AccountType.activo,
-                        tone: AppChipTone.income,
-                        onTap: _saving
-                            ? null
-                            : () => setState(() => _tipo = AccountType.activo),
-                      ),
+              ),
+              if (isPasivo) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextFormField(
+                    controller: _diaCierreCtrl,
+                    enabled: !_saving,
+                    maxLength: 2,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      labelText: 'Día de cierre',
+                      hintText: '1–31',
+                      counterText: '',
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: AppChip(
-                        label: 'Pasivo',
-                        active: _tipo == AccountType.pasivo,
-                        tone: AppChipTone.expense,
-                        onTap: _saving
-                            ? null
-                            : () => setState(() => _tipo = AccountType.pasivo),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _tipo == AccountType.activo
-                      ? 'Efectivo o tarjeta de débito'
-                      : 'Tarjeta de crédito',
-                  style: AppTextStyles.caption,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _bancoCtrl,
-                  enabled: !_saving,
-                  maxLength: 80,
-                  decoration: const InputDecoration(
-                    labelText: 'Banco / Institución (opcional)',
-                    hintText: 'Ej. BROU, OCA, Santander',
-                    counterText: '',
+                    validator: (value) {
+                      final trimmed = value?.trim() ?? '';
+                      if (trimmed.isEmpty) return null;
+                      final day = int.tryParse(trimmed);
+                      if (day == null || day < 1 || day > 31) {
+                        return 'Entre 1 y 31.';
+                      }
+                      return null;
+                    },
                   ),
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _cardNroCtrl,
-                        enabled: !_saving,
-                        maxLength: 4,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        decoration: const InputDecoration(
-                          labelText: 'Últimos 4 dígitos',
-                          hintText: 'Ej. 9004',
-                          counterText: '',
-                        ),
-                        validator: (value) {
-                          final trimmed = value?.trim() ?? '';
-                          if (trimmed.isNotEmpty && trimmed.length != 4) {
-                            return 'Deben ser 4 dígitos.';
-                          }
-                          return null;
-                        },
-                      ),
-                    ),
-                    if (isPasivo) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextFormField(
-                          controller: _diaCierreCtrl,
-                          enabled: !_saving,
-                          maxLength: 2,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          decoration: const InputDecoration(
-                            labelText: 'Día de cierre',
-                            hintText: '1–31',
-                            counterText: '',
-                          ),
-                          validator: (value) {
-                            final trimmed = value?.trim() ?? '';
-                            if (trimmed.isEmpty) return null;
-                            final day = int.tryParse(trimmed);
-                            if (day == null || day < 1 || day > 31) {
-                              return 'Entre 1 y 31.';
-                            }
-                            return null;
+              ],
+            ],
+          ),
+          if (widget.members.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Text('Titulares de la cuenta', style: AppTextStyles.caption),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final member in widget.members)
+                  UserChip(
+                    nombre: member.nombre,
+                    colorHex: member.color,
+                    avatarUrl: member.avatar,
+                    active: _titularUids.contains(member.uid),
+                    onTap: _saving
+                        ? null
+                        : () {
+                            setState(() {
+                              if (_titularUids.contains(member.uid)) {
+                                _titularUids.remove(member.uid);
+                              } else {
+                                _titularUids.add(member.uid);
+                              }
+                            });
                           },
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                if (widget.members.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Titulares de la cuenta',
-                    style: AppTextStyles.caption,
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final member in widget.members)
-                        UserChip(
-                          nombre: member.nombre,
-                          colorHex: member.color,
-                          avatarUrl: member.avatar,
-                          active: _titularUids.contains(member.uid),
-                          onTap: _saving
-                              ? null
-                              : () {
-                                  setState(() {
-                                    if (_titularUids.contains(member.uid)) {
-                                      _titularUids.remove(member.uid);
-                                    } else {
-                                      _titularUids.add(member.uid);
-                                    }
-                                  });
-                                },
-                        ),
-                    ],
-                  ),
-                ],
-                if (isEdit) ...[
-                  const SizedBox(height: 14),
-                  AppPanel(
-                    radius: 14,
-                    backgroundColor: AppColors.bg,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Cuenta activa',
-                              style: AppTextStyles.cardTitle,
-                            ),
-                            Text(
-                              _activa ? 'Visible al cargar' : 'Archivada',
-                              style: AppTextStyles.caption,
-                            ),
-                          ],
-                        ),
-                        Switch(
-                          value: _activa,
-                          onChanged: _saving
-                              ? null
-                              : (value) => setState(() => _activa = value),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ],
             ),
+          ],
+          if (isEdit) ...[
+            const SizedBox(height: 14),
+            AppPanel(
+              radius: 14,
+              backgroundColor: AppColors.bg,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Cuenta activa',
+                        style: AppTextStyles.cardTitle,
+                      ),
+                      Text(
+                        _activa ? 'Visible al cargar' : 'Archivada',
+                        style: AppTextStyles.caption,
+                      ),
+                    ],
+                  ),
+                  Switch(
+                    value: _activa,
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() => _activa = value),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 20),
+          AppPrimaryButton(
+            label: isEdit ? 'Guardar' : 'Crear',
+            busy: _saving,
+            onPressed: _submit,
           ),
-        ),
+        ],
       ),
-      actions: [
-        AppSecondaryButton(
-          label: 'Cancelar',
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
-        ),
-        AppPrimaryButton(
-          label: isEdit ? 'Guardar' : 'Crear',
-          busy: _saving,
-          onPressed: _submit,
-        ),
-      ],
     );
   }
 }
