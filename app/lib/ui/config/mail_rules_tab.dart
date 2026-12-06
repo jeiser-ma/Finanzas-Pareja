@@ -34,11 +34,9 @@ class MailRulesTabState extends State<MailRulesTab> {
     await showMailRuleFormModal(
       context,
       accounts: widget.accounts,
+      currentUid: widget.currentUid,
       onSave: (ruleDraft) async {
-        await repo.create(
-          widget.householdId,
-          ruleDraft.withId(widget.currentUid),
-        );
+        await repo.create(widget.householdId, ruleDraft);
         if (mounted) {
           showAppToast(context, 'Regla de correo creada.');
         }
@@ -52,8 +50,9 @@ class MailRulesTabState extends State<MailRulesTab> {
       context,
       existing: existing,
       accounts: widget.accounts,
+      currentUid: widget.currentUid,
       onSave: (ruleDraft) async {
-        await repo.update(widget.householdId, ruleDraft.withId(existing.id));
+        await repo.update(widget.householdId, ruleDraft);
         if (mounted) {
           showAppToast(context, 'Regla de correo actualizada.');
         }

@@ -6,9 +6,9 @@ import '../theme/app_text_styles.dart';
 Future<T?> showAppBottomSheet<T>({
   required BuildContext context,
   required String title,
-  required Widget child,
   bool isScrollControlled = true,
   bool showCloseButton = true,
+  required Widget child,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -23,8 +23,8 @@ Future<T?> showAppBottomSheet<T>({
       ),
       child: AppBottomSheet(
         title: title,
-        child: child,
         showCloseButton: showCloseButton,
+        child: child,
       ),
     ),
   );
@@ -34,8 +34,8 @@ class AppBottomSheet extends StatelessWidget {
   const AppBottomSheet({
     super.key,
     required this.title,
-    required this.child,
     this.showCloseButton = false,
+    required this.child,
   });
 
   final String title;

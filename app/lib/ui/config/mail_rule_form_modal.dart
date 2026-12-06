@@ -47,6 +47,7 @@ const mailTokenDictionary = [
 Future<void> showMailRuleFormModal(
   BuildContext context, {
   required List<Account> accounts,
+  required String currentUid,
   required Future<void> Function(MailRule rule) onSave,
   MailRule? existing,
 }) {
@@ -56,6 +57,7 @@ Future<void> showMailRuleFormModal(
     title: isEdit ? 'Editar regla de correo' : 'Nueva regla de correo',
     child: _MailRuleFormBottomSheet(
       accounts: accounts,
+      currentUid: currentUid,
       onSave: onSave,
       existing: existing,
     ),
@@ -65,11 +67,13 @@ Future<void> showMailRuleFormModal(
 class _MailRuleFormBottomSheet extends StatefulWidget {
   const _MailRuleFormBottomSheet({
     required this.accounts,
+    required this.currentUid,
     required this.onSave,
     this.existing,
   });
 
   final List<Account> accounts;
+  final String currentUid;
   final Future<void> Function(MailRule rule) onSave;
   final MailRule? existing;
 
@@ -106,6 +110,7 @@ class _MailRuleFormBottomSheetState extends State<_MailRuleFormBottomSheet> {
   bool _showExcludeBodyInfo = false;
   bool? _testSuccess;
   String? _testResultText;
+  List<MapEntry<String, String>>? _testMatchedPairs;
 
   @override
   void initState() {
@@ -175,6 +180,7 @@ class _MailRuleFormBottomSheetState extends State<_MailRuleFormBottomSheet> {
       setState(() {
         _testSuccess = false;
         _testResultText = 'Ingresá una plantilla o patrón regex.';
+        _testMatchedPairs = null;
       });
       return;
     }
@@ -191,23 +197,44 @@ class _MailRuleFormBottomSheetState extends State<_MailRuleFormBottomSheet> {
         setState(() {
           _testSuccess = false;
           _testResultText = 'Sin coincidencia con el correo de prueba.';
+          _testMatchedPairs = null;
         });
       } else {
-        final groups = <String>[];
-        for (var i = 1; i <= match.groupCount; i++) {
-          groups.add('Grupo $i: "${match.group(i)}"');
+        final tokenOccurrences = <MapEntry<int, String>>[];
+        for (final token in mailTokenCatalog.keys) {
+          if (token == '{ignorar}') continue;
+          int index = pattern.indexOf(token);
+          while (index != -1) {
+            tokenOccurrences.add(MapEntry(index, token));
+            index = pattern.indexOf(token, index + 1);
+          }
         }
+        tokenOccurrences.sort((a, b) => a.key.compareTo(b.key));
+
+        final matchedPairs = <MapEntry<String, String>>[];
+        for (var i = 1; i <= match.groupCount; i++) {
+          if (i - 1 < tokenOccurrences.length) {
+            final tokenName = tokenOccurrences[i - 1].value;
+            final val = match.group(i) ?? '';
+            matchedPairs.add(MapEntry(tokenName, val));
+          } else {
+            matchedPairs.add(MapEntry('Grupo $i', match.group(i) ?? ''));
+          }
+        }
+
         setState(() {
           _testSuccess = true;
-          _testResultText = groups.isEmpty
+          _testResultText = matchedPairs.isEmpty
               ? '¡Match exitoso! (Sin grupos de captura)'
-              : groups.join('\n');
+              : null;
+          _testMatchedPairs = matchedPairs;
         });
       }
     } catch (e) {
       setState(() {
         _testSuccess = false;
         _testResultText = 'Error en el patrón: $e';
+        _testMatchedPairs = null;
       });
     }
   }
@@ -341,7 +368,7 @@ class _MailRuleFormBottomSheetState extends State<_MailRuleFormBottomSheet> {
       final rule = MailRule(
         id: widget.existing?.id ?? '',
         nombre: _nombreCtrl.text.trim(),
-        ownerUid: widget.existing?.ownerUid ?? '',
+        ownerUid: widget.existing?.ownerUid ?? widget.currentUid,
         fromGmail: _fromCtrl.text.trim(),
         subjectGmail: _subjectCtrl.text.trim(),
         regexGmail: _regexCtrl.text.trim(),
@@ -673,7 +700,7 @@ class _MailRuleFormBottomSheetState extends State<_MailRuleFormBottomSheet> {
                       label: const Text('Probar patrón'),
                     ),
                   ),
-                  if (_testResultText != null) ...[
+                  if (_testResultText != null || _testMatchedPairs != null) ...[
                     const SizedBox(height: 12),
                     AppAlertCard(
                       title: _testSuccess == true
@@ -682,10 +709,47 @@ class _MailRuleFormBottomSheetState extends State<_MailRuleFormBottomSheet> {
                       type: _testSuccess == true
                           ? AppAlertType.success
                           : AppAlertType.error,
-                      child: Text(
-                        _testResultText!,
-                        style: AppTextStyles.mono.copyWith(fontSize: 12),
-                      ),
+                      child:
+                          _testMatchedPairs != null &&
+                              _testMatchedPairs!.isNotEmpty
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (final pair in _testMatchedPairs!)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          pair.key,
+                                          style: AppTextStyles.mono.copyWith(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.accentBlue,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 16),
+                                        Expanded(
+                                          child: Text(
+                                            pair.value,
+                                            textAlign: TextAlign.right,
+                                            style: AppTextStyles.mono.copyWith(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            )
+                          : Text(
+                              _testResultText ?? '',
+                              style: AppTextStyles.mono.copyWith(fontSize: 12),
+                            ),
                     ),
                   ],
                 ],
