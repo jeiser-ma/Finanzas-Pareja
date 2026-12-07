@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../models/account.dart';
 import '../../models/budget.dart';
+import '../../models/concept_rule.dart';
 import '../../models/household.dart';
 import '../../models/household_config.dart';
 import '../../models/mail_rule.dart';
 import '../../repositories/account_repository.dart';
 import '../../repositories/budget_repository.dart';
+import '../../repositories/concept_rule_repository.dart';
 import '../../repositories/household_config_repository.dart';
 import '../../repositories/mail_rule_repository.dart';
 import '../../services/error_message.dart';
@@ -15,6 +17,7 @@ import '../../theme/app_text_styles.dart';
 import '../../widgets/widgets.dart';
 import 'accounts_tab.dart';
 import 'budgets_tab.dart';
+import 'concept_rules_tab.dart';
 import 'mail_rules_tab.dart';
 import 'simple_catalog_tab.dart';
 
@@ -32,12 +35,14 @@ class ConfigScreenState extends State<ConfigScreen> {
     'Cuentas',
     'Presupuestos',
     'Reglas Mail',
+    'Mapeos',
   ];
 
   final _configRepo = HouseholdConfigRepository();
   final _accountRepo = AccountRepository();
   final _budgetRepo = BudgetRepository();
   final _mailRuleRepo = MailRuleRepository();
+  final _conceptRuleRepo = ConceptRuleRepository();
   final _catalogFocusNode = FocusNode();
   final _mailRulesKey = GlobalKey<MailRulesTabState>();
 
@@ -66,6 +71,9 @@ class ConfigScreenState extends State<ConfigScreen> {
         _openBudgetDialog(household.id);
       case 4:
         _mailRulesKey.currentState?.openCreateModal();
+      case 5:
+        // Mapeos es solo lectura
+        break;
     }
   }
 
@@ -197,7 +205,8 @@ class ConfigScreenState extends State<ConfigScreen> {
           1 => _buildCatalogStream(household.id, isSubcategory: true),
           2 => _buildAccountsStream(household, uid),
           3 => _buildBudgetsStream(household.id),
-          _ => _buildMailRulesStream(household, uid),
+          4 => _buildMailRulesStream(household, uid),
+          _ => _buildConceptRulesStream(household.id),
         },
       ],
     );
@@ -337,6 +346,33 @@ class ConfigScreenState extends State<ConfigScreen> {
               accounts: accounts,
             );
           },
+        );
+      },
+    );
+  }
+
+  Widget _buildConceptRulesStream(String householdId) {
+    return StreamBuilder<List<ConceptRule>>(
+      stream: _conceptRuleRepo.watch(householdId),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return EmptyStateCard(
+            title: 'Error al cargar mapeos',
+            message: describeError(snapshot.error!),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+        return ConceptRulesTab(
+          householdId: householdId,
+          rules: snapshot.data ?? const [],
         );
       },
     );

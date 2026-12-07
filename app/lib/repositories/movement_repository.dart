@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart';
 import '../core/dates.dart';
 import '../core/domain_exception.dart';
 import '../core/ids.dart';
+import '../models/concept_rule.dart';
 import '../models/domain_enums.dart';
 import '../models/movement.dart';
 import '../services/card_payment_service.dart';
+import 'concept_rule_repository.dart';
 import 'firestore_paths.dart';
 
 class MovementRepository {
@@ -197,6 +199,8 @@ class MovementRepository {
       }
     }
 
+    await _learnConceptIfNeeded(householdId, movement);
+
     return movement;
   }
 
@@ -272,6 +276,8 @@ class MovementRepository {
         }
       }
     }
+
+    await _learnConceptIfNeeded(householdId, movement);
   }
 
   Future<void> delete(String householdId, String movementId) async {
@@ -458,6 +464,72 @@ class MovementRepository {
             'Error syncCardPaymentForExpense in splitIntoInstallments: $e',
           );
         }
+      }
+    }
+  }
+
+  Future<void> _learnConceptIfNeeded(
+    String householdId,
+    Movement movement,
+  ) async {
+    if (movement.tipo != MovementType.gasto) return;
+    final cat = movement.categoria;
+    final concepto = movement.concepto;
+    if (cat == null ||
+        cat.trim().isEmpty ||
+        cat == 'Ninguna' ||
+        concepto.trim().isEmpty) {
+      return;
+    }
+
+    final cleanKey = concepto
+        .replaceAll(
+          RegExp(r'\s*-\s*Nro\. tarjeta.*$', caseSensitive: false),
+          '',
+        )
+        .replaceAll(RegExp(r'^Compra en\s+', caseSensitive: false), '')
+        .trim()
+        .toUpperCase();
+
+    if (cleanKey.length < 3 || cleanKey.length > 80) return;
+
+    try {
+      final conceptRepo = ConceptRuleRepository(firestore: _paths.firestore);
+      final rulesSnapshot = await _paths.conceptRules(householdId).get();
+      final rules = rulesSnapshot.docs.map(ConceptRule.fromDoc).toList();
+
+      final existingMatch = ConceptRule.match(rules, cleanKey);
+      final newCat = cat.trim();
+      final newSub = movement.subcategoria?.trim();
+
+      if (existingMatch != null) {
+        if (existingMatch.categoria != newCat ||
+            existingMatch.subcategoria != newSub) {
+          await conceptRepo.update(
+            householdId,
+            ConceptRule(
+              id: existingMatch.id,
+              clave: existingMatch.clave,
+              categoria: newCat,
+              subcategoria: newSub,
+            ),
+          );
+        }
+        return;
+      }
+
+      await conceptRepo.create(
+        householdId,
+        ConceptRule(
+          id: '',
+          clave: cleanKey,
+          categoria: newCat,
+          subcategoria: newSub,
+        ),
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('Error learning concept rule: $e');
       }
     }
   }

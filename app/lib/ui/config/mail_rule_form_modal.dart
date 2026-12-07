@@ -121,10 +121,7 @@ class _MailRuleFormBottomSheetState extends State<_MailRuleFormBottomSheet> {
     _subjectCtrl = TextEditingController(text: r?.subjectGmail ?? '');
     _regexCtrl = TextEditingController(text: r?.regexGmail ?? '');
     _tagCtrl = TextEditingController(text: r?.tagGmail ?? 'Registered');
-    _testSampleCtrl = TextEditingController(
-      text:
-          'Estimado cliente, su tarjeta *9004 registró una compra en TIENDA INGLESA por \$U 1.500,00 el 10/11/2026 en 3 cuotas.',
-    );
+    _testSampleCtrl = TextEditingController(text: '');
 
     _tipoMov = r?.tipoMov ?? MovementType.gasto;
     _cuentaId = r?.cuentaId;
@@ -286,49 +283,11 @@ class _MailRuleFormBottomSheetState extends State<_MailRuleFormBottomSheet> {
       children: [
         Text(label, style: AppTextStyles.caption),
         const SizedBox(height: 6),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.bg,
-            borderRadius: BorderRadius.circular(100),
-            border: Border.all(color: AppColors.border),
-          ),
-          padding: const EdgeInsets.only(left: 14, right: 4, top: 2, bottom: 2),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  enabled: !_saving,
-                  maxLength: 120,
-                  decoration: InputDecoration(
-                    hintText: hint,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    counterText: '',
-                    isDense: true,
-                  ),
-                  onSubmitted: (_) => _addExclusion(fieldKey, controller),
-                ),
-              ),
-              SizedBox(
-                width: 32,
-                height: 32,
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: _saving
-                      ? null
-                      : () => _addExclusion(fieldKey, controller),
-                  icon: const Icon(Icons.add, size: 18),
-                  style: IconButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: const CircleBorder(),
-                  ),
-                ),
-              ),
-            ],
-          ),
+        QuickAddPill(
+          controller: controller,
+          hintText: hint,
+          busy: _saving,
+          onSubmit: () => _addExclusion(fieldKey, controller),
         ),
         if (items.isNotEmpty) ...[
           const SizedBox(height: 8),
@@ -748,7 +707,10 @@ class _MailRuleFormBottomSheetState extends State<_MailRuleFormBottomSheet> {
                             )
                           : Text(
                               _testResultText ?? '',
-                              style: AppTextStyles.mono.copyWith(fontSize: 12),
+                              style: AppTextStyles.caption.copyWith(
+                                fontSize: 9,
+                                color: AppColors.muted,
+                              ),
                             ),
                     ),
                   ],
@@ -858,23 +820,12 @@ class _MailRuleFormBottomSheetState extends State<_MailRuleFormBottomSheet> {
                               () =>
                                   _showExcludeBodyInfo = !_showExcludeBodyInfo,
                             ),
-                            child: Container(
-                              width: 16,
-                              height: 16,
-                              decoration: BoxDecoration(
-                                color: AppColors.activeChipBg,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: const Center(
-                                child: Text(
-                                  'i',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
+                            child: const Padding(
+                              padding: EdgeInsets.all(2),
+                              child: Icon(
+                                Icons.info_outline_rounded,
+                                size: 16,
+                                color: AppColors.accentBlue,
                               ),
                             ),
                           ),
@@ -882,75 +833,24 @@ class _MailRuleFormBottomSheetState extends State<_MailRuleFormBottomSheet> {
                       ),
                       if (_showExcludeBodyInfo) ...[
                         const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.bg,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: const Text(
+                        AppAlertCard(
+                          title: 'Exclusión en cuerpo o asunto',
+                          type: AppAlertType.info,
+                          child: Text(
                             'Descarta el correo si el texto aparece en el cuerpo o en el asunto (Gmail no distingue un filtro exclusivo solo para el cuerpo).',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textSecondary,
+                            style: AppTextStyles.caption.copyWith(
+                              fontSize: 9,
+                              color: AppColors.muted,
                             ),
                           ),
                         ),
                       ],
                       const SizedBox(height: 6),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.bg,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        padding: const EdgeInsets.only(
-                          left: 14,
-                          right: 4,
-                          top: 2,
-                          bottom: 2,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _excludeBodyCtrl,
-                                enabled: !_saving,
-                                maxLength: 120,
-                                decoration: const InputDecoration(
-                                  hintText: 'Ej. Anulado',
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  counterText: '',
-                                  isDense: true,
-                                ),
-                                onSubmitted: (_) =>
-                                    _addExclusion('body', _excludeBodyCtrl),
-                              ),
-                            ),
-                            SizedBox(
-                              width: 32,
-                              height: 32,
-                              child: IconButton(
-                                padding: EdgeInsets.zero,
-                                onPressed: _saving
-                                    ? null
-                                    : () => _addExclusion(
-                                        'body',
-                                        _excludeBodyCtrl,
-                                      ),
-                                icon: const Icon(Icons.add, size: 18),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: Colors.white,
-                                  shape: const CircleBorder(),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      QuickAddPill(
+                        controller: _excludeBodyCtrl,
+                        hintText: 'Ej. Anulado',
+                        busy: _saving,
+                        onSubmit: () => _addExclusion('body', _excludeBodyCtrl),
                       ),
                       if (_excludeBody.isNotEmpty) ...[
                         const SizedBox(height: 8),
