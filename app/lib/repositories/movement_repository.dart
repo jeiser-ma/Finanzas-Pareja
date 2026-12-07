@@ -208,9 +208,41 @@ class MovementRepository {
     // Leer el movimiento original para detectar cambios
     final originalMovement = await getById(householdId, movement.id);
 
-    await _collection(
-      householdId,
-    ).doc(movement.id).update(movement.toFirestore(isCreate: false));
+    final firestoreData = movement.toFirestore(isCreate: false);
+
+    if (movement.grupoCuotasId != null && movement.grupoCuotasId!.isNotEmpty) {
+      try {
+        final groupSnapshot = await _collection(
+          householdId,
+        ).where('grupoCuotasId', isEqualTo: movement.grupoCuotasId).get();
+
+        final batch = _paths.firestore.batch();
+        for (final doc in groupSnapshot.docs) {
+          if (doc.id == movement.id) {
+            batch.update(doc.reference, firestoreData);
+          } else {
+            batch.update(doc.reference, {
+              'cuentaId': firestoreData['cuentaId'],
+              'presupuestoId': firestoreData['presupuestoId'],
+              'concepto': firestoreData['concepto'],
+              'detalles': firestoreData['detalles'],
+              'categoria': firestoreData['categoria'],
+              'subcategoria': firestoreData['subcategoria'],
+              'usuarioUids': firestoreData['usuarioUids'],
+              'updatedAt': firestoreData['updatedAt'],
+            });
+          }
+        }
+        await batch.commit();
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('Error propagating installment updates: $e');
+        }
+        await _collection(householdId).doc(movement.id).update(firestoreData);
+      }
+    } else {
+      await _collection(householdId).doc(movement.id).update(firestoreData);
+    }
 
     if (movement.tipo == MovementType.pagoTarjeta &&
         movement.cuentaDestinoId != null &&
