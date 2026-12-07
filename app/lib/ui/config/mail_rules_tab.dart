@@ -9,6 +9,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../../widgets/widgets.dart';
 import 'mail_rule_form_modal.dart';
+import '../gmail_sync/gmail_sync_screen.dart';
 
 class MailRulesTab extends StatefulWidget {
   const MailRulesTab({
@@ -120,6 +121,26 @@ class MailRulesTabState extends State<MailRulesTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        ElevatedButton.icon(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => GmailSyncScreen(
+                  householdId: widget.householdId,
+                  currentUid: widget.currentUid,
+                  defaultUserUids: [widget.currentUid],
+                ),
+              ),
+            );
+          },
+          icon: const Icon(Icons.sync_rounded, size: 18),
+          label: const Text('Sincronizar Correos de Gmail'),
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+          ),
+        ),
+        const SizedBox(height: 16),
         SectionCountHeader(title: 'Reglas de Correo', count: sorted.length),
         const SizedBox(height: 12),
         if (sorted.isEmpty)
